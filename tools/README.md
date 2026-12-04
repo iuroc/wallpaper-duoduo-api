@@ -55,6 +55,7 @@ frida -H 127.0.0.1:39393 -F -l tools/frida_url_only.js
 - 跳过 GDT、Kuaishou/gifshow、yumao/puata 等广告/统计域名和图片请求。
 - 如果这个脚本也导致闪退，基本是 App 的 Frida 检测/加固问题，建议换 stealth frida-server 或 mitmproxy。
 - `dddata` 密文可以用 `key_extract.py -d` 或已知 key `ghFmpkF8` 离线解密。
+- **不要实际播放视频**：2026-12-05 实测，Frida 附加时播放视频会在 `CodecLooper` 触发 `SIGSEGV`，随后主进程被 `SIGALRM` watchdog 杀掉。打开视频详情页就会发出 `res_detail` 请求，抓到 URL 后直接退出即可。
 
 ## build_web_seed.py
 
