@@ -194,9 +194,10 @@ export function createServer(options = {}) {
 
   server.on("request", (req, res) => {
     const started = Date.now();
+    const safePath = new URL(req.url, "http://bridge.local").pathname;
     res.on("finish", () => {
       console.log(
-        `${req.method} ${req.url} -> ${res.statusCode} ${Date.now() - started}ms`,
+        `${req.method} ${safePath} -> ${res.statusCode} ${Date.now() - started}ms`,
       );
     });
   });

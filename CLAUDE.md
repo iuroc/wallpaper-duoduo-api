@@ -119,6 +119,7 @@ artifacts/probe/tools/jadx/bin/jadx -d artifacts/probe/jadx_out artifacts/probe/
 ## 环境 / 命令注意
 
 - Windows 10 + Git Bash；Node 26（桥接/测试）；JDK 25；adb 在 `E:\Program Files\platform-tools`。
+- 本机 Node 会因 `NODE_EXTRA_CA_CERTS` 指向不存在的文件打印警告，但不影响 HTTPS；可 `unset NODE_EXTRA_CA_CERTS`。
 - 本机 Python 3.13 是**精简版：没有 pip、没有 venv，且 `python313._pth` 处于 isolated/no-site**。依赖已用 `get-pip.py --target` 装到 `artifacts/pylibs`，运行 `key_extract.py` 时要先把 `artifacts/pylibs` 和 `tools` 插入 `sys.path`（完整命令见 `docs/壁纸多多-APK验证记录.md` 第 7 节）。
 - **Python 与 Git Bash 的 `/tmp` 不互通**：给 Python 的临时文件要写在工作区内（例如 `artifacts/tmp.json`），不要用 `/tmp/...`。
 - 线上接口对无参数/错误参数基本都返回 200，业务结果看 `err`；少数（`getcate`）会 500。
