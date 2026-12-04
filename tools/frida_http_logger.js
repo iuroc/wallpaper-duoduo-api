@@ -26,16 +26,17 @@ var MAX_TEXT = 8192;
 var MAX_REQUEST_BODY = 65536;
 var RETRY_MS = 500;
 var MAX_RETRIES = 120; // 约 60 秒
-var LOG_REQUEST_BODY = true;
+var LOG_REQUEST_BODY = false;
 var LOG_RESPONSE_BODY = true;
 var LOG_NATIVE_DES = true;
+var HOOK_OKHTTP = true;
 
 // 默认只 hook URL / 请求属性，不碰 ad SDK 的 InputStream / OutputStream。
 // 2026-12-05 实测：hook getInputStream/getOutputStream 会让 GDTMobSDK 启动阶段把 App 带走。
 // 需要响应码/响应体时再改成 true，但可能再次触发广告 SDK 崩溃。
 var HOOK_HUC_STREAMS = false;
 var HOOK_HUC_HEADERS = true;
-var HUC_NOISE = /gdtmob|gdt|qq\.com|tencent|umeng|bugly|sensors/i;
+var NOISE_RE = /gdtmob|gdt|qq\.com|tencent|umeng|bugly|sensors|gifshow|kuaishou|ulog|puata|yumao|snssdk|byteimg|pstatp/i;
 
 var installed = {};
 var retries = 0;
@@ -86,7 +87,12 @@ function urlText(urlObj) {
 }
 
 function isNoiseUrl(url) {
-  return !url || HUC_NOISE.test(String(url));
+  return !url || NOISE_RE.test(String(url));
+}
+
+function shouldIgnoreUrl(url) {
+  // 图片/静态资源跳过；mp4 视频保留，方便看无水印视频地址
+  return isNoiseUrl(url) || isMediaUrl(url);
 }
 
 function invoke(overload, self, args) {
@@ -120,6 +126,7 @@ function logRequest(req, source) {
   if (!req) return;
   var method = safe(function () { return String(req.method()); }, '?');
   var url = safe(function () { return String(req.url()); }, '?');
+  if (shouldIgnoreUrl(url)) return;
   log(TAG, '>>> [' + source + '] ' + method + ' ' + url);
 
   var headers = safe(function () { return headerLines(req.headers()); }, '');
@@ -157,6 +164,7 @@ function logResponse(req, res, source) {
     function () { return String(res.request().url()); },
     safe(function () { return String(req.url()); }, '?')
   );
+  if (shouldIgnoreUrl(url)) return;
   var contentType = safe(function () { return String(res.header('content-type') || ''); }, '');
   log(TAG, '<<< [' + source + '] ' + code + ' ' + message + ' ' + contentType + ' ' + url);
 
@@ -448,7 +456,7 @@ function hookNativeDes() {
 
 function tryInstall() {
   retries += 1;
-  hookOkHttp();
+  if (HOOK_OKHTTP) hookOkHttp();
   hookNativeDes();
   hookHttpUrlConnection();
 
@@ -463,7 +471,8 @@ console.log('============================================================');
 console.log('[HTTP] 壁纸多多网络日志已加载');
 console.log('  过滤输出: [HTTP] / [DES]');
 console.log('  安全模式: 默认不 hook HUC 的 getInputStream/getOutputStream（避免广告 SDK 崩溃）');
-console.log('  建议先打开 App 再操作；播放一个带水印视频和一个无水印视频做对比');
+console.log('  建议先切到目标专题/视频页，再 attach；避免 hook 页面切换时的广告/统计 SDK 请求');
+console.log('  播放一个带水印视频和一个无水印视频做对比');
 console.log('  请求头/body 可能含 token、Cookie、设备标识，分享前请脱敏');
 console.log('============================================================');
 

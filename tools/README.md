@@ -33,7 +33,12 @@ frida -U com.shoujiduoduo.wallpaper -l tools/frida_http_logger.js
 ```
 
 - 过滤输出：`[HTTP]` / `[DES]`。
-- **安全模式（默认）**：不 hook `HttpURLConnection` 的 `getInputStream` / `getOutputStream` 等流方法。2026-12-05 实测这些 hook 会让 GDTMobSDK 启动阶段把 App 带走；需要响应码/响应体时再把 `HOOK_HUC_STREAMS` 改成 `true`。
+- **安全模式（默认）**：
+  - 不 hook `HttpURLConnection` 的 `getInputStream` / `getOutputStream` 等流方法。2026-12-05 实测这些 hook 会让 GDTMobSDK 启动阶段把 App 带走；需要响应码/响应体时再把 `HOOK_HUC_STREAMS` 改成 `true`。
+  - 不读取请求 body（`LOG_REQUEST_BODY=false`），避免消费一次性流。
+  - 已知广告/统计域名（GDT、Kuaishou/gifshow、yumao/puata 等）完全跳过，不打印也不 peek 响应。
+  - 如果页面切换仍闪退，先把 `HOOK_OKHTTP` 改成 `false`，退化成只打印 URL 的被动模式。
+- **推荐操作顺序**：先手动打开 App 并切到目标专题/视频页，再 attach，然后播放视频；这样不会 hook 到页面切换时的广告/统计 SDK 请求。
 - 请求头、body 和响应体可能包含 token、Cookie、设备标识；分享前先脱敏。
 - 加固/混淆包若找不到 `okhttp3` 类，会退化到 `java.net.URL` / `HttpURLConnection`；若完全没有日志，考虑用 `frida-trace` 或 mitmproxy 辅助。
 - 只在设备上运行；本仓库环境只做了 `node --check` 语法检查。
