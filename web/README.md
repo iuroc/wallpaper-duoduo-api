@@ -83,14 +83,13 @@ python tools/build_web_seed.py
 
 2026-12-05 已部署到 `8.134.90.179`：
 
-- 域名：`bz.ruanzhu.store`（HTTPS，证书由 Caddy 自动申请；A 记录截至 2026-12-05 待添加）
+- 域名：`bz.ruanzhu.store`（HTTPS 已上线；Let's Encrypt 证书由 Caddy 自动续期）
 - 应用：`/opt/wallpaper-web`，systemd `wallpaper-web.service`，Node `24.22.1`
 - 运行参数：`HOST=0.0.0.0`、`PORT=8790`、`IMAGE_PROXY=1`，用户 `wallpaper`
-- 反向代理：Tagrove 的 Caddy 容器中 `bz.ruanzhu.store` → `172.18.0.1:8790`
+- 反向代理：同机 Caddy 中 `bz.ruanzhu.store` → `172.18.0.1:8790`
 - `8790` 未放行阿里云安全组，公网不可达；仅 Caddy 通过 Docker 网关访问
 - Caddyfile 备份：`/opt/tagrove/deploy/Caddyfile.bak.20261205-043118`
-- 同机 Tagrove `https://ruanzhu.store/health` 已复验正常
-- DNS 添加后 Caddy 会自动签发证书并重试；如需立即触发，reload Caddy
+- 同机 Tagrove 已迁移到 `tag.ruanzhu.store`；apex `ruanzhu.store` 301 到 tag
 - 运维记录见 `server-ops-handbook` 的 `8.134.90.179/wallpaper-web.md`
 
 ## 验收清单
