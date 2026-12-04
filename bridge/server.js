@@ -5,7 +5,8 @@
  *   - 只转发 GET；上游固定，避免 SSRF。
  *   - 只剔除 native_des / dddata 两个加密开关，保证响应是明文 JSON；
  *     其余 query 参数原样转发。
- *   - 响应 body / status / content-type / dd_encrypt 原样返回，不做包装或改写。
+ *   - JSON 响应默认把 \uXXXX 解码为 UTF-8（DECODE_JSON=0 可关闭）；
+ *     status / content-type / dd_encrypt 原样返回。
  *   - 默认只监听 127.0.0.1，适合本机/内网开发工具；不要直接暴露公网。
  *
  * 运行：
@@ -52,7 +53,25 @@ function buildUpstreamUrl(upstream, incomingUrl) {
   return target;
 }
 
-function proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin }) {
+/**
+ * 用 JS 内置 JSON.parse + JSON.stringify 把 \uXXXX 解码为 UTF-8 字符。
+ * - 只处理以 { 或 [ 开头的 body；
+ * - 解析失败（非 JSON）原样返回。
+ * 注意：parse/stringify 会压缩空白，并把 1241.0 归一化为 1241。
+ * 需要字节级原样时设置 DECODE_JSON=0。
+ */
+export function decodeJsonUnicode(body) {
+  const text = body.toString("utf8");
+  const head = text.trimStart()[0];
+  if (head !== "{" && head !== "[") return body;
+  try {
+    return Buffer.from(JSON.stringify(JSON.parse(text)), "utf8");
+  } catch {
+    return body;
+  }
+}
+
+function proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin, decodeJson }) {
   const target = buildUpstreamUrl(upstream, req.url);
   const client = target.protocol === "https:" ? https : http;
 
@@ -84,12 +103,23 @@ function proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin }) {
       });
       upstreamRes.on("end", () => {
         finish(() => {
-          const body = Buffer.concat(chunks);
+          let body = Buffer.concat(chunks);
+          let decoded = false;
+          if (decodeJson) {
+            const decodedBody = decodeJsonUnicode(body);
+            if (decodedBody !== body) {
+              body = decodedBody;
+              decoded = true;
+            }
+          }
+
           const headers = {
             "access-control-allow-origin": corsOrigin,
             "content-length": body.length,
           };
           for (const name of PASS_THROUGH_HEADERS) {
+            // 解码后 body 已不是上游原始字节，不能再带 content-encoding/etag
+            if (decoded && (name === "content-encoding" || name === "etag")) continue;
             if (upstreamRes.headers[name]) headers[name] = upstreamRes.headers[name];
           }
           res.writeHead(upstreamRes.statusCode || 502, headers);
@@ -127,6 +157,7 @@ export function createServer(options = {}) {
   const upstream = options.upstream || DEFAULT_UPSTREAM;
   const timeoutMs = options.timeoutMs ?? 25_000;
   const corsOrigin = options.corsOrigin ?? "*";
+  const decodeJson = options.decodeJson ?? process.env.DECODE_JSON !== "0";
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://bridge.local");
@@ -159,7 +190,12 @@ export function createServer(options = {}) {
           "access-control-allow-origin": corsOrigin,
         });
       }
-      return proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin });
+      return proxyToUpstream(req, res, {
+        upstream,
+        timeoutMs,
+        corsOrigin,
+        decodeJson,
+      });
     }
 
     if (path === "/") {
@@ -214,6 +250,7 @@ function start() {
   server.listen(port, host, () => {
     console.log(`wallpaper-bridge listening on http://${host}:${port}`);
     console.log(`upstream: ${upstream}`);
+    console.log(`json unicode decode: ${process.env.DECODE_JSON === "0" ? "off" : "on"}`);
     if (host === "0.0.0.0") {
       console.warn("warning: HOST=0.0.0.0 exposes the bridge on all interfaces");
     }

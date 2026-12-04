@@ -38,7 +38,7 @@ curl "http://127.0.0.1:8787/wp?type=getcatev2"
 curl "http://127.0.0.1:8787/wp?type=get_class_list&labelid=1235&res=pic&pg=0"
 ```
 
-桥接只剔除 `native_des` / `dddata`，其余参数和响应原样转发。详见 [`bridge/README.md`](./bridge/README.md)。
+桥接只剔除 `native_des` / `dddata`；JSON 响应用内置 `JSON.parse` / `JSON.stringify` 把 `\uXXXX` 解码为中文（`DECODE_JSON=0` 可关闭）。详见 [`bridge/README.md`](./bridge/README.md)。
 
 ### 从 APK 重新提取 DES key
 
