@@ -62,15 +62,15 @@ frida -H 127.0.0.1:39393 -F -l tools/frida_url_only.js
 专用观测脚本：打印请求 URL，并把 query 里的 `dddata` 还原成明文。只读取，不修改返回值，不主动调用任何接口。
 
 ```bash
-# 建议先 attach，再切页面/播放视频，这样能捕获到加密调用
+# 建议先 attach，再切页面/滚动列表，这样能捕获到后续请求
 frida -H 127.0.0.1:39393 -F -l tools/frida_dddata_plain.js
 ```
 
-- 输出：`[DDDATA]` 请求地址 + `dddata plain`；`LOG_DES_CALLS=true` 时额外打印 `[DES]` 的 in/out。
-- 明文来源：拦截 `NativeDES.Encrypt`，缓存“密文 → 入参明文”；URL 里的 `dddata` 做百分号解码后查表。
-- 只 hook `okhttp3.Request$Builder.build` 和 `NativeDES.Encrypt(String)`；**不 hook** `java.net.URL(String)`、不读 body/响应体、不在请求线程里调用 `Decrypt`，尽量降低性能影响和闪退概率。
-- 查不到明文时只打印密文，可用 `python tools/key_extract.py -d "<密文>"` 离线解。
-- 壁纸模块的 key 是 `ghFmpkF8`；脚本本身不需要硬编码 key，明文来自 App 的 `Encrypt` 入参。
+- 输出：`[DDDATA]` 请求地址 + `dddata plain`。
+- 只 hook `okhttp3.Request$Builder.build`；**不 hook** `NativeDES`、`java.net.URL(String)`、请求体或响应体。2026-12-05 实测 hook `NativeDES` 会让加固包在部分页面闪退，所以改为在 JS 内解密。
+- dddata 用纯 JS DES-ECB/PKCS7 解密，key 默认 `ghFmpkF8`（脚本顶部 `DES_KEY` 可改）。
+- 解密失败时只打印密文，可用 `python tools/key_extract.py -d "<密文>"` 离线解。
+- 脚本里的 DES 实现已用真实抓包密文和标准 DES 测试向量验证。
 - 请求 URL 可能含 `utoken` / `suid` / 设备标识，分享前先脱敏。
 - 如果这个脚本也导致闪退，先退回 `frida_url_only.js`，或换 stealth frida-server。
 
