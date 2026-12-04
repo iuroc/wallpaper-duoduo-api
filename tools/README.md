@@ -43,6 +43,19 @@ frida -U com.shoujiduoduo.wallpaper -l tools/frida_http_logger.js
 - 加固/混淆包若找不到 `okhttp3` 类，会退化到 `java.net.URL` / `HttpURLConnection`；若完全没有日志，考虑用 `frida-trace` 或 mitmproxy 辅助。
 - 只在设备上运行；本仓库环境只做了 `node --check` 语法检查。
 
+## frida_url_only.js
+
+比 `frida_http_logger.js` 更小的 URL-only 版本：只 hook `okhttp3.Request$Builder.build`，打印接口/视频 URL（含 `dddata` 密文），不碰 body、响应体和 NativeDES，尽量降低 App 闪退概率。
+
+```bash
+# 先切到目标页面，再 attach；播放视频后尽快退出
+frida -H 127.0.0.1:39393 -F -l tools/frida_url_only.js
+```
+
+- 跳过 GDT、Kuaishou/gifshow、yumao/puata 等广告/统计域名和图片请求。
+- 如果这个脚本也导致闪退，基本是 App 的 Frida 检测/加固问题，建议换 stealth frida-server 或 mitmproxy。
+- `dddata` 密文可以用 `key_extract.py -d` 或已知 key `ghFmpkF8` 离线解密。
+
 ## build_web_seed.py
 
 从 `docs/data/categories.json`、`docs/data/topics.json` 生成站点的首屏种子：
