@@ -37,6 +37,7 @@
 - [`../tools/build_web_seed.py`](../tools/build_web_seed.py) —— 从 `data/` 快照生成站点的 `web/js/lib/seed.js`。
 - [`../tools/frida_http_logger.js`](../tools/frida_http_logger.js) —— Frida hook：打印 App 的 HTTP(S) 请求/响应与 NativeDES 明文，辅助定位无水印视频链路。
 - [`../tools/frida_url_only.js`](../tools/frida_url_only.js) —— 最小 URL-only Frida hook，降低闪退概率。
+- [`../tools/frida_dddata_plain.js`](../tools/frida_dddata_plain.js) —— 只读观测：打印请求 URL，并把 `dddata` 还原成明文（依赖 App 自身的 NativeDES 调用，不硬编码 key）。
 - [`../tools/hotlink-test/index.html`](../tools/hotlink-test/index.html) —— 纯静态图片防盗链检测页（原始 URL，4 种 `referrerpolicy`）。
 - [`../tools/README.md`](../tools/README.md) —— 工具用法与依赖。
 

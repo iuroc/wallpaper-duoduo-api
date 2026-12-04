@@ -57,6 +57,26 @@ frida -H 127.0.0.1:39393 -F -l tools/frida_url_only.js
 - `dddata` 密文可以用 `key_extract.py -d` 或已知 key `ghFmpkF8` 离线解密。
 - **不要实际播放视频**：2026-12-05 实测，Frida 附加时播放视频会在 `CodecLooper` 触发 `SIGSEGV`，随后主进程被 `SIGALRM` watchdog 杀掉。打开视频详情页就会发出 `res_detail` 请求，抓到 URL 后直接退出即可。
 
+## frida_dddata_plain.js
+
+专用观测脚本：打印请求 URL，并把 query 里的 `dddata` 还原成明文。只读取，不修改返回值，不主动调用任何接口。
+
+```bash
+# 建议先 attach，再切页面/播放视频，这样能捕获到加密调用
+frida -H 127.0.0.1:39393 -F -l tools/frida_dddata_plain.js
+```
+
+- 输出：`[DDDATA]` 请求地址 + `dddata plain`；`[DES]` 是 `NativeDES` 的 in/out。
+- 明文来源优先级：
+  1. 拦截 `NativeDES.Encrypt` 时缓存“密文 → 入参明文”；
+  2. 如果类里有 `Decrypt(String)`，直接用 URL 中的密文调用它；
+  3. 都失败时打印密文，可用 `python tools/key_extract.py -d "<密文>"` 离线解。
+- 只 hook OkHttp `Request$Builder.build`、`java.net.URL(String)` 和 `NativeDES` 的 String 方法；不碰 HttpURLConnection 流和响应体，尽量降低闪退概率。
+- `LOG_REQUEST_BODY=false` 默认不读 body；要看 `original_order` 的 JSON body 时改成 `true`。
+- 壁纸模块的 key 是 `ghFmpkF8`；脚本本身不需要硬编码 key，明文来自 App 自己的加解密调用。
+- 请求 URL 可能含 `utoken` / `suid` / 设备标识，分享前先脱敏。
+- 如果这个脚本也导致闪退，先退回 `frida_url_only.js`，或换 stealth frida-server。
+
 ## build_web_seed.py
 
 从 `docs/data/categories.json`、`docs/data/topics.json` 生成站点的首屏种子：
