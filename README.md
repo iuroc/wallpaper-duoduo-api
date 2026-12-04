@@ -53,7 +53,7 @@ HOST=0.0.0.0 node web/server.js
 
 响应式壁纸站：分类 / 标签 / 专题 / 搜索 / 收藏，瀑布流、全屏查看器（滑动切换、双击缩放、下滑关闭）、下载与分享。默认直接加载 CDN 图片；HTTPS 部署时设置 `IMAGE_PROXY=1` 走同源 `/img` 代理。详见 [`web/README.md`](./web/README.md)。
 
-> `bz.ruanzhu.store` 的服务器部署已规划，尚未执行；先本地验收。
+线上：`https://bz.ruanzhu.store`（2026-12-05 已部署到 `8.134.90.179`；DNS A 记录与证书待就绪）。
 
 ### 图片防盗链检测
 

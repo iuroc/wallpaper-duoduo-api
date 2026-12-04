@@ -79,16 +79,19 @@ web/
 python tools/build_web_seed.py
 ```
 
-## 部署（待确认）
+## 部署
 
-计划域名 `bz.ruanzhu.store`，HTTPS。服务器已有 Caddy（80/443）在跑 Tagrove，部署时应：
+2026-12-05 已部署到 `8.134.90.179`：
 
-1. 把 `web/` 同步到服务器（例如 `/opt/wallpaper-web`）。
-2. 用 systemd 或 Docker 让 `node server.js` 常驻，监听内网地址，设置 `IMAGE_PROXY=1`。
-3. 在现有 Caddy 里加一个 `bz.ruanzhu.store` site block，反代到该 Node 端口；证书由 Caddy 自动申请。
-4. 按 `server-ops-handbook` 的规则补服务文档、变更记录和根索引。
-
-> 2026-12-05：用户要求先本地验收，**尚未执行任何服务器变更**。
+- 域名：`bz.ruanzhu.store`（HTTPS，证书由 Caddy 自动申请；A 记录截至 2026-12-05 待添加）
+- 应用：`/opt/wallpaper-web`，systemd `wallpaper-web.service`，Node `24.22.1`
+- 运行参数：`HOST=0.0.0.0`、`PORT=8790`、`IMAGE_PROXY=1`，用户 `wallpaper`
+- 反向代理：Tagrove 的 Caddy 容器中 `bz.ruanzhu.store` → `172.18.0.1:8790`
+- `8790` 未放行阿里云安全组，公网不可达；仅 Caddy 通过 Docker 网关访问
+- Caddyfile 备份：`/opt/tagrove/deploy/Caddyfile.bak.20261205-043118`
+- 同机 Tagrove `https://ruanzhu.store/health` 已复验正常
+- DNS 添加后 Caddy 会自动签发证书并重试；如需立即触发，reload Caddy
+- 运维记录见 `server-ops-handbook` 的 `8.134.90.179/wallpaper-web.md`
 
 ## 验收清单
 

@@ -103,7 +103,7 @@ IMAGE_PROXY=1 node web/server.js   # HTTPS 部署用：图片走同源 /img
 - 服务器只放行站点用到的 7 个 `type`；`/img` 只代理 `*.bizhiduoduo.com` 的图片/视频扩展名。
 - 图片 CDN 只有 HTTP；HTTPS 站点必须 `IMAGE_PROXY=1`，否则混合内容会被浏览器拦截。
 - 不依赖 Google Fonts（部分网络会阻塞首屏），设计用系统衬线 + 中文系统黑体。
-- 部署目标 `bz.ruanzhu.store` 已规划但**尚未执行**；用户要求先本地验收。部署时改 `server-ops-handbook` 并同步 Caddy 配置。
+- 已部署到 `8.134.90.179`：`/opt/wallpaper-web` + systemd `wallpaper-web.service`，Caddy 反代 `bz.ruanzhu.store` → `172.18.0.1:8790`，`IMAGE_PROXY=1`。DNS A 记录截至 2026-12-05 待添加；运维记录见 `server-ops-handbook/8.134.90.179/wallpaper-web.md`。
 - 详见 `web/README.md`。
 
 ## 图片防盗链
