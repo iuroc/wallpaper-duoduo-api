@@ -66,14 +66,11 @@ frida -H 127.0.0.1:39393 -F -l tools/frida_url_only.js
 frida -H 127.0.0.1:39393 -F -l tools/frida_dddata_plain.js
 ```
 
-- 输出：`[DDDATA]` 请求地址 + `dddata plain`；`[DES]` 是 `NativeDES` 的 in/out。
-- 明文来源优先级：
-  1. 拦截 `NativeDES.Encrypt` 时缓存“密文 → 入参明文”；
-  2. 如果类里有 `Decrypt(String)`，直接用 URL 中的密文调用它；
-  3. 都失败时打印密文，可用 `python tools/key_extract.py -d "<密文>"` 离线解。
-- 只 hook OkHttp `Request$Builder.build`、`java.net.URL(String)` 和 `NativeDES` 的 String 方法；不碰 HttpURLConnection 流和响应体，尽量降低闪退概率。
-- `LOG_REQUEST_BODY=false` 默认不读 body；要看 `original_order` 的 JSON body 时改成 `true`。
-- 壁纸模块的 key 是 `ghFmpkF8`；脚本本身不需要硬编码 key，明文来自 App 自己的加解密调用。
+- 输出：`[DDDATA]` 请求地址 + `dddata plain`；`LOG_DES_CALLS=true` 时额外打印 `[DES]` 的 in/out。
+- 明文来源：拦截 `NativeDES.Encrypt`，缓存“密文 → 入参明文”；URL 里的 `dddata` 做百分号解码后查表。
+- 只 hook `okhttp3.Request$Builder.build` 和 `NativeDES.Encrypt(String)`；**不 hook** `java.net.URL(String)`、不读 body/响应体、不在请求线程里调用 `Decrypt`，尽量降低性能影响和闪退概率。
+- 查不到明文时只打印密文，可用 `python tools/key_extract.py -d "<密文>"` 离线解。
+- 壁纸模块的 key 是 `ghFmpkF8`；脚本本身不需要硬编码 key，明文来自 App 的 `Encrypt` 入参。
 - 请求 URL 可能含 `utoken` / `suid` / 设备标识，分享前先脱敏。
 - 如果这个脚本也导致闪退，先退回 `frida_url_only.js`，或换 stealth frida-server。
 
