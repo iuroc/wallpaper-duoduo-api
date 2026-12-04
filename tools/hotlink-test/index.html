@@ -1,0 +1,1221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>防盗链检测 · Wallpaper Referer Lab</title>
+<style>
+  :root {
+    --ink: #141210;
+    --ink-2: #1b1815;
+    --ink-3: #221e1a;
+    --paper: #f1ebdf;
+    --muted: #9a9184;
+    --faint: #6e675d;
+    --line: rgba(241, 235, 223, .14);
+    --line-strong: rgba(241, 235, 223, .28);
+    --red: #e0563f;
+    --amber: #e5ab4a;
+    --mint: #7cc7a4;
+    --mono: "Cascadia Mono", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Palatino Linotype", Palatino, serif;
+    --sans: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; min-height: 100%; }
+
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* 暗房氛围：暖色安全灯 + 细网格 + 顶部渐隐 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 600px at 10% -10%, rgba(224, 86, 63, .17), transparent 62%),
+      radial-gradient(720px 520px at 96% 6%, rgba(229, 171, 74, .08), transparent 60%),
+      linear-gradient(rgba(241, 235, 223, .032) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(241, 235, 223, .032) 1px, transparent 1px);
+    background-size: auto, auto, 48px 48px, 48px 48px;
+    -webkit-mask-image: linear-gradient(#000 0%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(#000 0%, #000 72%, transparent 100%);
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: .35;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%);
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    width: min(1180px, calc(100% - 40px));
+    margin: 0 auto;
+    padding-bottom: 80px;
+  }
+
+  a { color: var(--paper); }
+
+  code {
+    font-family: var(--mono);
+    font-size: .92em;
+    color: var(--amber);
+    background: rgba(229, 171, 74, .08);
+    padding: .08em .35em;
+    border: 1px solid rgba(229, 171, 74, .18);
+  }
+
+  /* ---------- 头部 ---------- */
+
+  .masthead {
+    position: relative;
+    padding: clamp(34px, 6vw, 74px) 0 30px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .masthead::after {
+    content: "";
+    position: absolute;
+    right: 4px;
+    top: clamp(42px, 7vw, 82px);
+    width: 74px;
+    height: 74px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background:
+      linear-gradient(var(--line-strong), var(--line-strong)) center / 1px 100% no-repeat,
+      linear-gradient(90deg, var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat;
+    opacity: .7;
+  }
+
+  .overline {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .overline .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 0 4px rgba(224, 86, 63, .14);
+    flex: none;
+  }
+
+  .overline .rule {
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  #mode {
+    font-family: var(--mono);
+    letter-spacing: .04em;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  #mode[data-state="ok"] { color: var(--mint); }
+  #mode[data-state="warn"] { color: var(--amber); }
+
+  h1 {
+    margin: 22px 0 16px;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(44px, 8.5vw, 100px);
+    line-height: .95;
+    letter-spacing: -.02em;
+  }
+
+  h1 em {
+    font-style: normal;
+    color: var(--red);
+  }
+
+  .lede {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px;
+    flex-wrap: wrap;
+  }
+
+  .lede > p {
+    max-width: 66ch;
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .08em;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 1px;
+  }
+
+  .legend .pass { color: var(--mint); }
+  .legend .warn { color: var(--amber); }
+  .legend .fail { color: var(--red); }
+
+  /* ---------- 面板 ---------- */
+
+  .panel {
+    position: relative;
+    margin-top: 22px;
+    padding: clamp(18px, 3vw, 30px);
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(241, 235, 223, .035), rgba(241, 235, 223, .012));
+  }
+
+  .ticks::before,
+  .ticks::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+
+  .ticks::before {
+    left: -1px;
+    top: -1px;
+    border-top: 1px solid var(--paper);
+    border-left: 1px solid var(--paper);
+  }
+
+  .ticks::after {
+    right: -1px;
+    bottom: -1px;
+    border-right: 1px solid var(--paper);
+    border-bottom: 1px solid var(--paper);
+  }
+
+  .field {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .input-wrap {
+    flex: 1 1 520px;
+    min-width: 0;
+  }
+
+  input[type="url"],
+  input[type="text"] {
+    width: 100%;
+    padding: 16px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--ink-2);
+    color: var(--paper);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .18s, box-shadow .18s;
+  }
+
+  input[type="url"]:focus,
+  input[type="text"]:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(229, 171, 74, .12);
+  }
+
+  input::placeholder { color: var(--faint); }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    padding: 16px 26px;
+    border: 1px solid var(--paper);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: transform .15s, background .15s, border-color .15s, color .15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: var(--paper);
+    transform: translateY(-1px);
+  }
+
+  .btn:disabled {
+    opacity: .5;
+    cursor: wait;
+    transform: none;
+  }
+
+  .options {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .options .spacer { flex: 1; }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: var(--paper);
+  }
+
+  .check input { accent-color: var(--red); }
+
+  .link {
+    color: var(--amber);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(229, 171, 74, .35);
+  }
+
+  .link:hover { border-bottom-color: var(--amber); }
+
+  .hint {
+    color: var(--faint);
+    font-size: 10px;
+    max-width: 64ch;
+  }
+
+  .warnbar {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-left: 2px solid var(--amber);
+    background: rgba(229, 171, 74, .07);
+    color: var(--amber);
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  .warnbar code { color: var(--paper); }
+
+  .mini {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+
+  .mini:hover { color: var(--paper); border-color: var(--paper); }
+
+  /* ---------- 判定 ---------- */
+
+  .verdict {
+    position: relative;
+    overflow: hidden;
+    margin-top: 22px;
+    padding: clamp(22px, 4vw, 42px);
+    border: 1px solid var(--line-strong);
+    background: var(--ink-2);
+    transition: border-color .3s, background .3s;
+  }
+
+  .verdict[data-state="pass"] { border-color: rgba(124, 199, 164, .55); background: linear-gradient(180deg, rgba(124, 199, 164, .07), transparent 70%); }
+  .verdict[data-state="warn"] { border-color: rgba(229, 171, 74, .55); background: linear-gradient(180deg, rgba(229, 171, 74, .07), transparent 70%); }
+  .verdict[data-state="fail"] { border-color: rgba(224, 86, 63, .6); background: linear-gradient(180deg, rgba(224, 86, 63, .08), transparent 70%); }
+
+  .verdict__label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .verdict h2 {
+    margin: 10px 0 8px;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(28px, 4.4vw, 48px);
+    line-height: 1.1;
+    letter-spacing: -.01em;
+  }
+
+  .verdict[data-state="pass"] h2 { color: var(--mint); }
+  .verdict[data-state="warn"] h2 { color: var(--amber); }
+  .verdict[data-state="fail"] h2 { color: var(--red); }
+  .verdict[data-state="running"] h2 { color: var(--muted); }
+
+  .verdict p {
+    max-width: 82ch;
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .verdict__meta {
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--faint);
+    letter-spacing: .03em;
+    word-break: break-all;
+  }
+
+  .verdict__scan {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--red), transparent);
+    animation: scan 2.2s linear infinite;
+    opacity: .8;
+  }
+
+  .verdict__scan[hidden] { display: none; }
+
+  @keyframes scan {
+    from { transform: translateY(0); }
+    to { transform: translateY(340px); }
+  }
+
+  /* ---------- 段落标题 ---------- */
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 46px 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 24px;
+  }
+
+  .section-head .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ---------- 场景卡片 ---------- */
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: var(--ink-2);
+    animation: rise .5s both;
+  }
+
+  .card[data-state="ok"] { border-color: rgba(124, 199, 164, .38); }
+  .card[data-state="fail"] { border-color: rgba(224, 86, 63, .42); }
+
+  .card__top {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .card__idx {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--faint);
+    padding-top: 2px;
+  }
+
+  .card__title { min-width: 0; }
+
+  .card__title h3 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .02em;
+  }
+
+  .card__tech {
+    margin: 8px 0 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .badge {
+    margin-left: auto;
+    padding: 4px 7px;
+    border: 1px solid var(--line-strong);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .badge[data-state="ok"] { color: var(--mint); border-color: rgba(124, 199, 164, .55); }
+  .badge[data-state="fail"] { color: var(--red); border-color: rgba(224, 86, 63, .55); }
+
+  .card__media {
+    position: relative;
+    margin: 14px 0 12px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background:
+      repeating-linear-gradient(135deg, rgba(241, 235, 223, .035) 0 1px, transparent 1px 9px),
+      var(--ink-3);
+  }
+
+  .card__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+  }
+
+  .card[data-state="ok"] .card__media img { opacity: 1; }
+  .card[data-state="fail"] .card__media img { opacity: .1; filter: grayscale(1) contrast(.55); }
+
+  .media__flag {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 3px 6px;
+    background: rgba(20, 18, 16, .74);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .16em;
+    color: var(--muted);
+  }
+
+  .card[data-state="ok"] .media__flag { color: var(--mint); }
+  .card[data-state="fail"] .media__flag { color: var(--red); }
+
+  .card[data-state="pending"] .card__media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(241, 235, 223, .07) 42%, transparent 64%);
+    background-size: 220% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  .card__meta {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .card__meta div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px dotted var(--line);
+  }
+
+  .card__meta dt {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--faint);
+  }
+
+  .card__meta dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--paper);
+    text-align: right;
+    word-break: break-all;
+  }
+
+  .card__note {
+    margin: 12px 0 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  @keyframes shimmer {
+    from { background-position: 160% 0; }
+    to { background-position: -60% 0; }
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ---------- 日志 ---------- */
+
+  .log {
+    max-height: 250px;
+    overflow: auto;
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: var(--ink-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.75;
+    color: var(--muted);
+  }
+
+  .log-line { display: flex; gap: 8px; }
+  .log-line .t { color: var(--faint); flex: none; }
+  .log-line .i { flex: none; width: 1em; text-align: center; }
+  .log-line .m { min-width: 0; word-break: break-all; }
+  .log-line .k-info { color: var(--faint); }
+  .log-line .k-run { color: var(--amber); }
+  .log-line .k-ok { color: var(--mint); }
+  .log-line .k-bad { color: var(--red); }
+
+  /* ---------- 说明 ---------- */
+
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .note {
+    padding: 4px 0 4px 14px;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  .note h3 {
+    margin: 0 0 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--paper);
+  }
+
+  .note p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .fineprint {
+    margin: 26px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.8;
+    color: var(--faint);
+  }
+
+  .fineprint strong { color: var(--muted); font-weight: 600; }
+
+  @media (max-width: 1000px) {
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .notes { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 620px) {
+    .wrap { width: calc(100% - 28px); }
+    .cards { grid-template-columns: 1fr; }
+    .masthead::after { display: none; }
+    .options .spacer { display: none; }
+    .section-head { align-items: flex-start; flex-direction: column; gap: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="overline">
+      <span class="dot" aria-hidden="true"></span>
+      <span>WALLPAPER / REFERER LAB</span>
+      <span class="rule" aria-hidden="true"></span>
+      <span id="mode">检测页面来源…</span>
+    </div>
+    <h1>防盗链<em>检测</em></h1>
+    <div class="lede">
+      <p>
+        直接用<strong>原始图片 URL</strong>在浏览器里加载，通过 4 种 <code>referrerpolicy</code>
+        策略判断图床是否按 <code>Referer</code> 拦截第三方引用。不走桥接、不经过代理。
+      </p>
+      <div class="legend" aria-hidden="true">
+        <span class="pass">放行</span>
+        <span class="warn">存疑</span>
+        <span class="fail">拒绝</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="panel ticks" aria-label="检测参数">
+    <div class="field">
+      <div class="input-wrap">
+        <input id="url" type="url" inputmode="url" spellcheck="false" autocomplete="off"
+               aria-label="原始图片 URL"
+               placeholder="http://uptt.bizhiduoduo.com/wallpaper/wp-upload/...jpg">
+      </div>
+      <button id="run" class="btn" type="button">开始检测 <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="options">
+      <label class="check">
+        <input id="bust" type="checkbox" checked>
+        追加缓存破坏参数（推荐）
+      </label>
+      <a id="open-original" class="link" href="#" target="_blank" rel="noopener noreferrer"
+         referrerpolicy="no-referrer">直接打开原图 ↗</a>
+      <span class="spacer"></span>
+      <span class="hint">同一 URL 会被浏览器缓存；关闭缓存破坏参数时，多个场景可能复用同一次请求，结果会失真。</span>
+    </div>
+    <p class="warnbar" id="file-warn" hidden>
+      当前是 <code>file://</code> 打开方式，浏览器通常不会发送 <code>Referer</code>，
+      四种策略会退化为“无 Referer”，无法验证第三方引用。请在仓库根目录运行
+      <code>python -m http.server 8000</code>，再访问
+      <code>http://127.0.0.1:8000/tools/hotlink-test/</code>。
+      <button id="copy-cmd" class="mini" type="button">复制命令</button>
+    </p>
+  </section>
+
+  <section class="verdict" id="verdict" data-state="idle" aria-live="polite">
+    <div class="verdict__scan" hidden></div>
+    <div class="verdict__label">VERDICT / 判定</div>
+    <h2 data-title>待检测</h2>
+    <p data-desc>粘贴原始图片 URL，点击“开始检测”。</p>
+    <div class="verdict__meta" data-meta></div>
+  </section>
+
+  <div class="section-head">
+    <h2>四种 Referer 策略</h2>
+    <span class="tag">BROWSER / IMG REFERRERPOLICY</span>
+  </div>
+  <div class="cards" id="cards"></div>
+
+  <div class="section-head">
+    <h2>请求日志</h2>
+    <span class="tag">TRACE</span>
+    <button id="copy" class="mini" type="button">复制结果 JSON</button>
+  </div>
+  <div class="log" id="log" role="log" aria-live="polite"></div>
+
+  <div class="section-head">
+    <h2>怎么读结果</h2>
+    <span class="tag">READING THE SIGNAL</span>
+  </div>
+  <div class="notes">
+    <div class="note">
+      <h3>全部通过</h3>
+      <p>四种策略都成功加载，且尺寸一致 → 未检测到防盗链，原图可以被第三方页面直接引用。</p>
+    </div>
+    <div class="note">
+      <h3>带 Referer 失败 / 无 Referer 通过</h3>
+      <p>典型的 Referer 防盗链。自己的页面可尝试给 <code>&lt;img&gt;</code> 加
+        <code>referrerpolicy="no-referrer"</code> 绕过。</p>
+    </div>
+    <div class="note">
+      <h3>全部失败</h3>
+      <p>可能是服务端拒绝了所有 Referer，也可能是 URL 失效、网络不可达或浏览器限制。
+        用“直接打开原图”进一步区分。</p>
+    </div>
+  </div>
+
+  <p class="fineprint">
+    <strong>局限：</strong>浏览器无法伪造任意 <code>Referer</code>，本页只能测试“无 Referer / 当前页面源 / 完整 URL”三种组合；
+    若服务端对所有 Referer 都返回同一张占位图，本页无法识别。
+    <code>file://</code> 页面通常不发送 Referer，判定会受限。
+    若本页通过 HTTPS 打开，而图片是 HTTP，会被混合内容策略拦截。
+  </p>
+
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const DEFAULT_URL =
+    "http://uptt.bizhiduoduo.com/wallpaper/wp-upload/20230902/01f485aa1c983af523b3f6a8b98845fa.jpg";
+
+  const SCENARIOS = [
+    {
+      id: "default",
+      label: "默认策略",
+      tech: "不设置 referrerpolicy",
+      expected: "origin",
+      note: "普通第三方站点直接 <img> 引用时的浏览器默认行为。",
+    },
+    {
+      id: "no-referrer",
+      label: "no-referrer",
+      tech: 'referrerpolicy="no-referrer"',
+      expected: "none",
+      note: "完全不发送 Referer，模拟直接打开或主动剥离来源。",
+    },
+    {
+      id: "origin",
+      label: "origin",
+      tech: 'referrerpolicy="origin"',
+      expected: "origin",
+      note: "只发送页面源（scheme + host + port），不带路径。",
+    },
+    {
+      id: "unsafe-url",
+      label: "unsafe-url",
+      tech: 'referrerpolicy="unsafe-url"',
+      expected: "full",
+      note: "发送完整页面 URL（含路径和查询参数）。",
+    },
+  ];
+
+  const els = {
+    url: document.getElementById("url"),
+    run: document.getElementById("run"),
+    bust: document.getElementById("bust"),
+    cards: document.getElementById("cards"),
+    verdict: document.getElementById("verdict"),
+    title: document.querySelector("[data-title]"),
+    desc: document.querySelector("[data-desc]"),
+    meta: document.querySelector("[data-meta]"),
+    scan: document.querySelector(".verdict__scan"),
+    log: document.getElementById("log"),
+    copy: document.getElementById("copy"),
+    openOriginal: document.getElementById("open-original"),
+    mode: document.getElementById("mode"),
+    fileWarn: document.getElementById("file-warn"),
+    copyCmd: document.getElementById("copy-cmd"),
+  };
+
+  let runId = 0;
+  let running = false;
+  let lastResults = null;
+
+  /* ---------- 工具函数 ---------- */
+
+  function withParam(raw, key, value) {
+    try {
+      const u = new URL(raw);
+      u.searchParams.set(key, value);
+      return u.href;
+    } catch {
+      return raw + (raw.includes("?") ? "&" : "?") + key + "=" + encodeURIComponent(value);
+    }
+  }
+
+  function expectedReferer(scenario, raw) {
+    if (scenario.expected === "none") return "（不发送）";
+    if (location.protocol === "file:") return "（file:// 下通常不发送）";
+    if (scenario.expected === "full") return location.href;
+    try {
+      if (scenario.id === "default" && new URL(raw).origin === location.origin) {
+        return location.href;
+      }
+    } catch { /* ignore */ }
+    return location.origin + "/";
+  }
+
+  function setVerdict(state, title, desc, meta) {
+    els.verdict.dataset.state = state;
+    els.title.textContent = title;
+    els.desc.textContent = desc;
+    els.meta.textContent = meta || "";
+    els.scan.hidden = state !== "running";
+  }
+
+  function log(kind, message) {
+    const line = document.createElement("div");
+    line.className = "log-line";
+
+    const t = document.createElement("span");
+    t.className = "t";
+    t.textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+
+    const icon = document.createElement("span");
+    icon.className = "i k-" + kind;
+    icon.textContent = kind === "info" ? "·" : kind === "ok" ? "✓" : kind === "bad" ? "✕" : "›";
+
+    const m = document.createElement("span");
+    m.className = "m";
+    m.textContent = message;
+
+    line.append(t, icon, m);
+    els.log.appendChild(line);
+    els.log.scrollTop = els.log.scrollHeight;
+  }
+
+  /* ---------- 卡片 ---------- */
+
+  function cardHtml(scenario, index) {
+    return `
+      <article class="card" data-state="pending" data-scenario="${scenario.id}">
+        <div class="card__top">
+          <span class="card__idx">${String(index + 1).padStart(2, "0")}</span>
+          <div class="card__title">
+            <h3>${scenario.label}</h3>
+          </div>
+          <span class="badge" data-state="pending">检测中</span>
+        </div>
+        <p class="card__tech">${scenario.tech}</p>
+        <div class="card__media">
+          <img alt="${scenario.label} 预览" decoding="async">
+          <span class="media__flag">LOADING</span>
+        </div>
+        <dl class="card__meta">
+          <div><dt>预期 Referer</dt><dd data-expected>—</dd></div>
+          <div><dt>实际尺寸</dt><dd data-size>—</dd></div>
+          <div><dt>耗时</dt><dd data-time>—</dd></div>
+        </dl>
+        <p class="card__note">${scenario.note}</p>
+      </article>`;
+  }
+
+  function paintCard(card, result) {
+    const ok = result.loaded;
+    card.dataset.state = ok ? "ok" : "fail";
+
+    const badge = card.querySelector(".badge");
+    badge.dataset.state = ok ? "ok" : "fail";
+    badge.textContent = ok ? "加载成功" : result.reason === "timeout" ? "超时" : "加载失败";
+
+    card.querySelector(".media__flag").textContent = ok ? "LOADED" : "BLOCKED";
+    card.querySelector("[data-size]").textContent = ok ? `${result.width} × ${result.height}` : "—";
+    card.querySelector("[data-time]").textContent = `${result.ms} ms`;
+  }
+
+  function loadScenario(scenario, rawUrl, token) {
+    return new Promise((resolve) => {
+      const card = els.cards.querySelector(`[data-scenario="${scenario.id}"]`);
+      const img = card.querySelector("img");
+      const src = els.bust.checked
+        ? withParam(rawUrl, "_hl", `${token}-${scenario.id}`)
+        : rawUrl;
+
+      card.querySelector("[data-expected]").textContent = expectedReferer(scenario, rawUrl);
+
+      if (scenario.expected === "none") img.referrerPolicy = "no-referrer";
+      else if (scenario.expected === "full") img.referrerPolicy = "unsafe-url";
+      else if (scenario.id === "origin") img.referrerPolicy = "origin";
+
+      const started = performance.now();
+      let settled = false;
+
+      const timer = setTimeout(() => {
+        finish({ loaded: false, reason: "timeout", ms: 20000 });
+      }, 20000);
+
+      function finish(result) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        paintCard(card, result);
+        log(
+          result.loaded ? "ok" : "bad",
+          `${scenario.label.padEnd(12)} ${result.loaded ? `loaded ${result.width}×${result.height}` : result.reason} · ${result.ms}ms`
+        );
+        resolve({ id: scenario.id, label: scenario.label, src, ...result });
+      }
+
+      img.addEventListener("load", () => {
+        finish({
+          loaded: true,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          ms: Math.round(performance.now() - started),
+        });
+      }, { once: true });
+
+      img.addEventListener("error", () => {
+        finish({
+          loaded: false,
+          reason: "error",
+          ms: Math.round(performance.now() - started),
+        });
+      }, { once: true });
+
+      log("info", `${scenario.label.padEnd(12)} GET ${src}`);
+      img.src = src;
+    });
+  }
+
+  /* ---------- 判定 ---------- */
+
+  function judge(results) {
+    const byId = Object.fromEntries(results.map((r) => [r.id, r]));
+    const noRef = byId["no-referrer"];
+    const refResults = ["default", "origin", "unsafe-url"]
+      .map((id) => byId[id])
+      .filter(Boolean);
+    const refLoaded = refResults.filter((r) => r.loaded);
+    const refFailed = refResults.filter((r) => !r.loaded);
+    const loaded = results.filter((r) => r.loaded);
+    const isFile = location.protocol === "file:";
+
+    if (isFile) {
+      if (loaded.length === results.length) {
+        return {
+          state: "warn",
+          title: "能加载，但结论受限",
+          desc: "当前是 file:// 页面，浏览器通常不会发送 Referer，四种策略实际上都接近“无 Referer”。这只能说明空 Referer 可以取图，不能证明第三方站点能否直接引用。请用本地静态服务器打开本页后再测。",
+        };
+      }
+      return {
+        state: "warn",
+        title: "file:// 下无法有效判定",
+        desc: `四种策略中有 ${results.length - loaded.length} 个失败。file:// 页面通常不发送 Referer，失败可能来自防盗链、URL 失效、网络或浏览器限制。请用本地静态服务器打开本页后复测。`,
+      };
+    }
+
+    if (loaded.length === results.length) {
+      const dims = loaded.map((r) => ({
+        label: r.label,
+        key: `${r.width}×${r.height}`,
+      }));
+      const counts = new Map();
+      for (const d of dims) counts.set(d.key, (counts.get(d.key) || 0) + 1);
+
+      if (counts.size === 1) {
+        return {
+          state: "pass",
+          title: "未检测到防盗链",
+          desc: "默认、no-referrer、origin、unsafe-url 四种场景都成功加载，且图片尺寸一致。按浏览器可发送的 Referer 组合来看，原图 URL 可以直接被第三方页面引用。",
+        };
+      }
+
+      const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      const major = sorted[0][0];
+      const odd = dims.filter((d) => d.key !== major);
+      return {
+        state: "warn",
+        title: "疑似返回了不同内容",
+        desc: `所有场景都加载成功，但尺寸不一致：多数为 ${major}，${odd
+          .map((d) => `${d.label} 为 ${d.key}`)
+          .join("，")}。这可能是服务端按 Referer 返回了占位图或降级图。`,
+      };
+    }
+
+    if (noRef && noRef.loaded && refFailed.length === refResults.length) {
+      return {
+        state: "warn",
+        title: "存在防盗链，但可绕过",
+        desc: '带 Referer 的三种场景全部失败，而 no-referrer 成功。服务端在按 Referer 拦截第三方站点；在你自己的页面里给 <img> 加 referrerpolicy="no-referrer" 通常可以绕过。',
+      };
+    }
+
+    if (noRef && !noRef.loaded && refLoaded.length === refResults.length) {
+      return {
+        state: "warn",
+        title: "仅空 Referer 被拒绝",
+        desc: "默认、origin、unsafe-url 都加载成功，但 no-referrer 失败。服务端可能只拦截空 Referer；正常第三方引用反而可以工作。",
+      };
+    }
+
+    if (loaded.length === 0) {
+      return {
+        state: "fail",
+        title: "全部加载失败",
+        desc: "四种策略都没有加载出图片。可能是服务端拒绝了所有 Referer，也可能是 URL 失效、网络不可达、HTTP 被拦截或图片本身不是浏览器可解码的格式。点“直接打开原图”可以进一步确认。",
+      };
+    }
+
+    return {
+      state: "warn",
+      title: "结果不一致",
+      desc: `成功 ${loaded.length}/${results.length} 个场景：${results
+        .map((r) => `${r.label}=${r.loaded ? "通过" : "失败"}`)
+        .join("，")}。可能是部分 Referer 被拦截，或网络/缓存导致的不稳定结果，建议关闭缓存破坏参数重试。`,
+    };
+  }
+
+  /* ---------- 主流程 ---------- */
+
+  async function run() {
+    if (running) return;
+
+    const rawUrl = els.url.value.trim();
+    let target;
+    try {
+      target = new URL(rawUrl);
+    } catch {
+      setVerdict("fail", "URL 无法解析", "请粘贴一个完整的 http:// 或 https:// 图片 URL。", "");
+      return;
+    }
+
+    if (!/^https?:$/.test(target.protocol)) {
+      setVerdict("fail", "协议不支持", "只支持 http:// 和 https:// 图片 URL。", "");
+      return;
+    }
+
+    const token = ++runId;
+    running = true;
+    els.run.disabled = true;
+    els.log.replaceChildren();
+    els.cards.innerHTML = SCENARIOS.map(cardHtml).join("");
+    els.openOriginal.href = rawUrl;
+    setVerdict("running", "检测中…", "正在用 4 种 Referer 策略直接请求原图 URL。", "");
+
+    log("run", `#${token} ${rawUrl}`);
+    log("info", `page origin: ${location.protocol === "file:" ? "file://（Referer 受限）" : location.origin}`);
+    log("info", `cache bust: ${els.bust.checked ? "on" : "off"}`);
+
+    const results = await Promise.all(
+      SCENARIOS.map((scenario) => loadScenario(scenario, rawUrl, token))
+    );
+
+    if (token !== runId) return;
+
+    running = false;
+    els.run.disabled = false;
+
+    const verdict = judge(results);
+    const now = new Date();
+    setVerdict(
+      verdict.state,
+      verdict.title,
+      verdict.desc,
+      [
+        `page=${location.protocol === "file:" ? "file://" : location.origin}`,
+        `cache-bust=${els.bust.checked ? "on" : "off"}`,
+        `checked=${now.toLocaleString("zh-CN", { hour12: false })}`,
+      ].join("  ·  ")
+    );
+
+    lastResults = {
+      url: rawUrl,
+      page: location.href,
+      checked_at: now.toISOString(),
+      cache_bust: els.bust.checked,
+      verdict,
+      results,
+    };
+
+    log("run", `verdict: ${verdict.title}`);
+  }
+
+  /* ---------- 复制 ---------- */
+
+  async function copyText(text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      log("ok", `${label}已复制`);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        log("ok", `${label}已复制`);
+      } catch {
+        log("bad", `${label}复制失败，请手动选择`);
+      }
+      ta.remove();
+    }
+  }
+
+  /* ---------- 初始化 ---------- */
+
+  function init() {
+    const isFile = location.protocol === "file:";
+    els.mode.textContent = isFile ? "file:// · Referer 测试受限" : `HTTP 源 · ${location.origin}`;
+    els.mode.dataset.state = isFile ? "warn" : "ok";
+    els.fileWarn.hidden = !isFile;
+
+    els.url.value = DEFAULT_URL;
+    els.openOriginal.href = DEFAULT_URL;
+
+    els.run.addEventListener("click", run);
+    els.url.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") run();
+    });
+
+    els.copy.addEventListener("click", () => {
+      if (!lastResults) {
+        log("bad", "还没有可复制的结果");
+        return;
+      }
+      copyText(JSON.stringify(lastResults, null, 2), "结果 JSON ");
+    });
+
+    els.copyCmd.addEventListener("click", () => {
+      copyText("python -m http.server 8000", "命令 ");
+    });
+
+    // 自动跑一次预填样本，方便直接看效果。
+    setTimeout(run, 350);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

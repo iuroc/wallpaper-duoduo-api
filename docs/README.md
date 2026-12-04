@@ -18,10 +18,15 @@
 - [`data/categories.json`](./data/categories.json) —— 17 个分类、559 条标签记录（含 `hidden` / `is_all` / 热门引用原始浮点 id）。
 - [`data/topics.json`](./data/topics.json) —— 185 个专题，含所属分类/标签映射。
 
+## 图片
+
+- [图片防盗链结论](./壁纸多多-图片防盗链结论.md) —— 2026-12-05 实测 `uptt.bizhiduoduo.com` 样本未按 Referer 拦截。
+
 ## 相关工具
 
 - [`../tools/key_extract.py`](../tools/key_extract.py) —— 从 so/APK 抠 DES key。
 - [`../tools/fix_dex_checksum.py`](../tools/fix_dex_checksum.py) —— 修复 DEX 文件头 checksum。
+- [`../tools/hotlink-test/index.html`](../tools/hotlink-test/index.html) —— 纯静态图片防盗链检测页（原始 URL，4 种 `referrerpolicy`）。
 - [`../tools/README.md`](../tools/README.md) —— 工具用法与依赖。
 
 ## 桥接

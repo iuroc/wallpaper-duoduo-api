@@ -20,6 +20,17 @@ git config core.hooksPath tools/git-hooks
 
 跳过：`SKIP_REPO_CHECK=1 git commit ...`。
 
+## hotlink-test/index.html
+
+纯静态图片防盗链检测页：直接用原始图片 URL 加载 4 种 `referrerpolicy` 场景，不走桥接/代理。
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1
+# 浏览器打开 http://127.0.0.1:8000/tools/hotlink-test/
+```
+
+判定口径、局限与 2026-12-05 实测结论见 [`hotlink-test/README.md`](hotlink-test/README.md)。
+
 ## key_extract.py
 
 从壁纸多多的 `.so` / APK 里自动抠 `NativeDES` 的 DES key。原理和三条提取路线见

@@ -24,6 +24,7 @@ tools/
   fix_dex_checksum.py         修复 dump 出来的 DEX 文件头 checksum
   check_repo.py               仓库纪律自检（链接、索引、大文件、数据字段、Python/Node 语法）
   git-hooks/pre-commit        提交前自动跑 check_repo.py
+  hotlink-test/               纯静态图片防盗链检测页（原始 URL，4 种 referrerpolicy）
   requirements.txt            key_extract.py 依赖
 bridge/                       最小透传桥接（Node，零依赖）
   server.js                   GET /wp 转发；只丢弃 native_des/dddata
@@ -78,6 +79,12 @@ node --test bridge/                # 本地 mock upstream，不依赖外网
 - 不缓存、不鉴权、不做语义路由。
 - 默认只监听 `127.0.0.1`；不要直接暴露公网。
 - 环境变量：`HOST`、`PORT`、`UPSTREAM`。
+
+## 图片防盗链
+
+- 纯静态检测页：`tools/hotlink-test/index.html`，直接用原始图片 URL，不经过桥接。
+- 打开：仓库根目录跑 `python -m http.server 8000 --bind 127.0.0.1`，访问 `http://127.0.0.1:8000/tools/hotlink-test/`。
+- 2026-12-05 实测样本 `uptt.bizhiduoduo.com` 未按 `Referer` 拦截；详见 `docs/壁纸多多-图片防盗链结论.md`。
 
 ## DES key
 

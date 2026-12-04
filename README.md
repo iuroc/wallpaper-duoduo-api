@@ -6,7 +6,7 @@
 
 ```text
 docs/                 接口文档、DES key 提取指南、分类标签清单、数据快照
-tools/                key_extract.py、fix_dex_checksum.py、check_repo.py
+tools/                key_extract.py、fix_dex_checksum.py、check_repo.py、hotlink-test/
 bridge/               薄桥接服务（Node，零依赖）及测试
 artifacts/            不入库：APK、DEX dump、解包/反编译产物、jadx、抓包 JSON
 CLAUDE.md             给 Claude Code 的项目说明
@@ -39,6 +39,15 @@ curl "http://127.0.0.1:8787/wp?type=get_class_list&labelid=1235&res=pic&pg=0"
 ```
 
 桥接只剔除 `native_des` / `dddata`；JSON 响应用内置 `JSON.parse` / `JSON.stringify` 把 `\uXXXX` 解码为中文并格式化（默认 2 空格缩进；`JSON_INDENT` 可调，`DECODE_JSON=0` 可关闭）。详见 [`bridge/README.md`](./bridge/README.md)。
+
+### 图片防盗链检测
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1
+# 打开 http://127.0.0.1:8000/tools/hotlink-test/
+```
+
+纯静态页面，直接用原始图片 URL 测试 4 种 `referrerpolicy` 策略，不走桥接。2026-12-05 实测图床样本未按 Referer 拦截，详见 [`docs/壁纸多多-图片防盗链结论.md`](./docs/壁纸多多-图片防盗链结论.md)。
 
 ### 从 APK 重新提取 DES key
 
