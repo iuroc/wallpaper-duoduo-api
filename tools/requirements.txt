@@ -1,0 +1,5 @@
+# key_extract.py 的依赖
+pyelftools>=0.29
+capstone>=5.0
+unicorn>=2.0
+pycryptodome>=3.19

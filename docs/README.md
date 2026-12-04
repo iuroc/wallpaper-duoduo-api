@@ -1,0 +1,29 @@
+# 文档索引
+
+壁纸多多（`com.shoujiduoduo.wallpaper`）接口与逆向分析资料。
+
+## 接口文档
+
+- [「分类壁纸列表」接口文档](./壁纸多多「分类壁纸列表」接口文档.md) —— `get_class_list` 的原始文档 + 分页修正。
+- [「分类与专题」接口文档](./壁纸多多「分类与专题」接口文档.md) —— 分类树 `getcatev2`、标签 `get_class_label`、专题 `all_topic_lists` / `get_topic_list`，以及首页/搜索等相邻能力。
+- [分类标签清单](./壁纸多多-分类标签清单.md) —— 按分类展开的全量标签（公开 + 隐藏空标签）。
+
+## 逆向 / 密钥
+
+- [换密钥后如何从新 APK 重新提取 DES key](./壁纸多多-DES密钥提取指南.md) —— 两把 so/key、Frida / Unicorn 静态模拟 / IDA 三条路线、验证与常见坑。
+- [APK / 脚本验证记录](./壁纸多多-APK验证记录.md) —— 在 7.4.3.0 APK 上复测 `key_extract.py`、dddata 格式、`fix_dex_checksum.py` 的结果与文档修正。
+
+## 数据
+
+- [`data/categories.json`](./data/categories.json) —— 17 个分类、559 条标签记录（含 `hidden` / `is_all` / 热门引用原始浮点 id）。
+- [`data/topics.json`](./data/topics.json) —— 185 个专题，含所属分类/标签映射。
+
+## 相关工具
+
+- [`../tools/key_extract.py`](../tools/key_extract.py) —— 从 so/APK 抠 DES key。
+- [`../tools/fix_dex_checksum.py`](../tools/fix_dex_checksum.py) —— 修复 DEX 文件头 checksum。
+- [`../tools/README.md`](../tools/README.md) —— 工具用法与依赖。
+
+> 数据抓取日期：2026-12-04。线上内容会变化，数量与 id 仅代表当次快照。
+>
+> 仓库维护纪律见 [`../CONTRIBUTING.md`](../CONTRIBUTING.md)；改完运行 `python tools/check_repo.py`。

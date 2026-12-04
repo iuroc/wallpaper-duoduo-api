@@ -1,0 +1,13 @@
+# 大文件 / 工作产物，不入库
+artifacts/
+probe/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 临时文件
+*.log
+*.tmp

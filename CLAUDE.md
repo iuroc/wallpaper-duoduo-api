@@ -1,0 +1,122 @@
+# CLAUDE.md
+
+本文件给 Claude Code 提供项目上下文。用户全局 `~/.claude/CLAUDE.md` 仍然生效。
+
+## 项目背景
+
+围绕 Android 应用 **壁纸多多**（`com.shoujiduoduo.wallpaper`）的线上接口做两件事：
+
+1. **已完成**：探明 `https://serv.wallpapercdn.com/wallpaper/wplist.php` 的分类、标签、壁纸列表、专题、首页/搜索等能力。文档在 `docs/`，数据快照在 `docs/data/`。
+2. **下一阶段**：做一层薄桥接。调用方用精简参数、无需加解密拿到服务端原始 JSON；桥接层不做参数或响应加工。
+
+接口文档的 `type` / 参数来自 **6.8.9.0** 的运行时 DEX dump；**7.4.3.0** APK 已单独验证原生库、两把 DES key、dddata 格式和工具脚本，见 `docs/壁纸多多-APK验证记录.md`。7.4.3.0 是加固包（`classes.dex` 只有 StubApp），业务 DEX 不可直接反编译。
+
+用户会渐进补充更多接口路径和参数。新发现先写进 `docs/`，再考虑桥接实现。
+
+## 目录结构
+
+```text
+docs/                         接口文档、DES key 指南、分类标签清单、数据快照
+  data/categories.json        17 分类 / 559 条标签记录
+  data/topics.json            185 个专题 + 分类/标签映射
+tools/
+  key_extract.py              从 .so / APK 自动抠 NativeDES 的 DES key
+  fix_dex_checksum.py         修复 dump 出来的 DEX 文件头 checksum
+  check_repo.py               仓库纪律自检（链接、索引、大文件、数据字段、脚本语法）
+  requirements.txt            key_extract.py 依赖
+artifacts/                    不入库（.gitignore）：DEX dump、解包/反编译产物、jadx、抓包 JSON
+  apk/                        7.4.3.0 APK、抽出的 .so、classes.dex、manifest
+  pylibs/                     本机 Python 依赖（用 get-pip.py --target 装的）
+```
+
+完整维护纪律见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)；每次改完跑 `python tools/check_repo.py`。
+
+## 接口速查
+
+- Base：`https://serv.wallpapercdn.com/wallpaper/wplist.php`
+- `GET`，无 token / 签名 / 时间戳；明文 query 即可。
+- **不传 `native_des`**，响应恒为明文 JSON；桥接层不需要实现 DES 解密。
+- 响应头 `dd_encrypt: 0` 表示明文，`1` 表示密文。
+
+| 能力 | `type` | 关键参数 |
+|---|---|---|
+| 分类树 | `getcatev2` | 无 |
+| 分类下标签 | `get_class_label` | `classid`，可选 `admin=1` |
+| 标签壁纸 | `get_class_list` | `labelid`、`res`、`pg`、`sort` |
+| 专题列表 | `all_topic_lists` | `pg`、`pc`、`st` |
+| 专题详情 | `get_topic_list` | `listid`、`pg`、`st` |
+| 首页配置 | `getconfig` | 无（返回 XML） |
+| 首页列表 | `getlist` | `listid`、`pg`、`pc` |
+| 搜索 | `searchv2` | `keyword`、`pg`、`res` |
+
+### 必须记住的坑
+
+- `get_class_list` **只认 `labelid`，不认 `classid`**；`classid` 只用于 `get_class_label`。
+- `get_class_list` 的 `pg` 缺省是 **0**；`pg=0` 是独立首屏，和 `pg>=1` **不重叠**。全量 = `pg=0` + `pg=1..N`（`N` 看 `hasmore`）。
+- `num` 是本页实际条数（0~30），不是恒 30；不要用 `len(res) < 30` 判断结束，只看 `hasmore`。
+- `hasmore=false` 的最后一页仍可能是 30 条。
+- `pic_count` / `video_count` 是全量声明值，个别条目会少 0~5 条。
+- `admin=1` 会返回隐藏/空标签（有名字和封面，0 条内容），服务端不鉴权；桥接默认建议 `admin=0`。
+- `get_topic_list` 的 `src` 传非空值会返回空列表；不传。
+- `get_topic_list` 也同样：`pg=0` 独立首屏 + `pg>=1` 分页，全量从 0 开始。
+- `getcate`（旧版）当前 HTTP 500，用 `getcatev2`。
+
+## DES key
+
+App 的 `dddata` 和加密响应使用 DES-ECB/PKCS7。密钥不是字符串常量，而是 so 内 62 字符字母表运行时算出的：
+
+| so | Java 侧 | 用途 | key |
+|---|---|---|---|
+| `libbizhi_url_encode.so` | `com.shoujiduoduo.utils.NativeDES` | 壁纸 / 通用网络 | `ghFmpkF8` |
+| `liburl_encode.so` | `com.shoujiduoduo.util.NativeDES` | 铃声模块 | `hikmpuF9` |
+
+两个库字母表一样、下标公式不同；用错库会解出乱码或填充校验失败。**7.4.3.0 里两个 so 在 `lib/arm64-v8a/`**（不是 `assets/libs/`）；`key_extract.py` 会扫 APK 内所有 `.so`，两种位置都能处理。
+
+```bash
+pip install -r tools/requirements.txt
+python3 tools/key_extract.py --apk base.apk
+python3 tools/key_extract.py --so libbizhi_url_encode.so -d "<dddata 或响应体>"
+```
+
+三条路线（Frida / Unicorn 静态模拟 / IDA 手工）、验证方法和常见坑见
+`docs/壁纸多多-DES密钥提取指南.md`。2026-12-04 实测 `ghFmpkF8` 可解 `native_des=1&vc=6025000` 的响应。
+
+## DEX / APK 分析
+
+- 7.4.3.0 APK：`artifacts/apk/com.shoujiduoduo.wallpaper.apk`（versionCode 70007430，加固包）。
+- APK 里抽出的 so：`artifacts/apk/libs/`；APK 的 `classes.dex`：`artifacts/apk/dex/classes.dex`（只有 StubApp）。
+- APK manifest 解码：`artifacts/apk/jadx_manifest/resources/AndroidManifest.xml`。
+- 原始 DEX dump：`artifacts/dex-dump-2efc69bd.zip`（12 个 `classes*.dex`，对应 6.8.9.0）。
+- 解包后：`artifacts/probe/dex_extract/cookie_dump/`。
+- 修复 checksum 后：`artifacts/probe/dex_fixed/`。
+- 反编译产物（classes1.dex）：`artifacts/probe/jadx_out/`。
+- jadx CLI：`artifacts/probe/tools/jadx/bin/jadx`。
+
+这些 dump 的 DEX 文件头 checksum 字段被写成了大端，jadx 会报 `Bad dex file checksum`。内容本身没坏，用工具修：
+
+```bash
+python3 tools/fix_dex_checksum.py artifacts/probe/dex_extract/cookie_dump/ -o artifacts/probe/dex_fixed/
+artifacts/probe/tools/jadx/bin/jadx -d artifacts/probe/jadx_out artifacts/probe/dex_fixed/classes1.dex
+```
+
+## 环境 / 命令注意
+
+- Windows 10 + Git Bash；JDK 25；adb 在 `E:\Program Files\platform-tools`。
+- 本机 Python 3.13 是**精简版：没有 pip、没有 venv，且 `python313._pth` 处于 isolated/no-site**。依赖已用 `get-pip.py --target` 装到 `artifacts/pylibs`，运行 `key_extract.py` 时要先把 `artifacts/pylibs` 和 `tools` 插入 `sys.path`（完整命令见 `docs/壁纸多多-APK验证记录.md` 第 7 节）。
+- **Python 与 Git Bash 的 `/tmp` 不互通**：给 Python 的临时文件要写在工作区内（例如 `artifacts/tmp.json`），不要用 `/tmp/...`。
+- 线上接口对无参数/错误参数基本都返回 200，业务结果看 `err`；少数（`getcate`）会 500。
+- 抓取时用 `Accept-Encoding: gzip` 可拿压缩响应；不传 `native_des` 就不会被加密。
+
+## 工作约定（摘要）
+
+完整版见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。交付前必须跑 `python tools/check_repo.py`。
+
+- **只做只读探测**。不要调用 `delete*`、`buy*`、`pay*`、`log*`、`add*`、`remove*`、`set*`、`update*` 等可能有副作用的 `type`。
+- 大文件、解包产物、jadx 都放 `artifacts/`（已 gitignore），不要放 `docs/` 或根目录。
+- 新发现先更新 `docs/`；数据快照标注抓取日期。
+- 桥接实现保持无状态透传：只保留 `type` + 业务参数，丢掉客户端公共参数和 `native_des`，原样返回服务端 body；默认 `admin=0`。
+- 线上数据会变化，文档里的数量/id 是 2026-12-04 的快照。
+
+## 已知残留
+
+- 根目录的 `probe/` 是旧工作目录残留（空目录，可能被某个进程占用），已加入 `.gitignore`；重启后可删除。

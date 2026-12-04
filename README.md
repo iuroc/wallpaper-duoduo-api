@@ -1,0 +1,56 @@
+# 壁纸多多 API 探测 / 桥接
+
+围绕 `com.shoujiduoduo.wallpaper`（壁纸多多）的 `wplist.php` 接口做能力探测，下一阶段做一层薄桥接：调用方用精简参数、无需加解密拿到服务端原始 JSON。
+
+## 目录
+
+```text
+docs/                 接口文档、DES key 提取指南、分类标签清单、数据快照
+tools/                key_extract.py、fix_dex_checksum.py、check_repo.py
+artifacts/            不入库：APK、DEX dump、解包/反编译产物、jadx、抓包 JSON
+CLAUDE.md             给 Claude Code 的项目说明
+CONTRIBUTING.md       仓库维护纪律（目录/文档/数据/工具/完成定义）
+```
+
+## 快速开始
+
+### 分类 / 标签 / 列表
+
+```bash
+# 分类树（17 个）
+curl "https://serv.wallpapercdn.com/wallpaper/wplist.php?type=getcatev2"
+
+# 某分类的标签（admin=1 含空标签）
+curl "https://serv.wallpapercdn.com/wallpaper/wplist.php?type=get_class_label&classid=1010"
+
+# 某标签的壁纸：pg=0 是独立首屏，pg=1..N 是其余分页
+curl "https://serv.wallpapercdn.com/wallpaper/wplist.php?type=get_class_list&labelid=1235&res=pic&pg=0"
+```
+
+### 从 APK 重新提取 DES key
+
+```bash
+pip install -r tools/requirements.txt
+python3 tools/key_extract.py --apk base.apk
+python3 tools/key_extract.py --so libbizhi_url_encode.so -d "<dddata 或响应体>"
+```
+
+## 重要结论
+
+- 接口无需鉴权，明文 `GET` 即可；不传 `native_des` 时响应恒为明文 JSON。
+- `get_class_list` 只认 `labelid`，`classid` 无效；`pg=0` 是独立首屏，和 `pg>=1` 不重叠，全量 = `pg=0 + pg=1..N`。
+- `num` 是本页实际条数（0~30），翻页只看 `hasmore`。
+- DES 有两把 key：壁纸/通用 `libbizhi_url_encode.so` → `ghFmpkF8`，铃声 `liburl_encode.so` → `hikmpuF9`。
+- 已在 **7.4.3.0 APK**（versionCode 70007430）上复测：两个 so 位于 `lib/arm64-v8a/`，key 不变；dddata 加密格式与文档一致。详见 [`docs/壁纸多多-APK验证记录.md`](./docs/壁纸多多-APK验证记录.md)。
+
+详见 [`docs/`](./docs/README.md)。
+
+## 维护纪律
+
+完整规则见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。每次改完运行：
+
+```bash
+python tools/check_repo.py
+```
+
+检查 Markdown 链接、文档索引、数据 JSON 顶层字段、大文件、`.gitignore` 和工具语法。
