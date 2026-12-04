@@ -58,7 +58,7 @@ curl "http://127.0.0.1:8787/wp?type=all_topic_lists&pg=0&pc=200"
 ## 测试
 
 ```bash
-node --test bridge/
+node --test bridge/server.test.js
 ```
 
 测试用本地 mock upstream，不依赖外网；覆盖参数剔除、Unicode 解码、缩进控制、关闭解码、非 JSON 透传、405、CORS preflight、上游失败 502。

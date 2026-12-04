@@ -8,6 +8,10 @@
 - [「分类与专题」接口文档](./壁纸多多「分类与专题」接口文档.md) —— 分类树 `getcatev2`、标签 `get_class_label`、专题 `all_topic_lists` / `get_topic_list`，以及首页/搜索等相邻能力。
 - [分类标签清单](./壁纸多多-分类标签清单.md) —— 按分类展开的全量标签（公开 + 隐藏空标签）。
 
+## 跨域（CORS）
+
+- [CORS 结论](./壁纸多多-CORS结论.md) —— 2026-12-05 实测 `wplist.php` 不返回任何 `Access-Control-*` 头，浏览器跨域 `fetch` 被判失败，网页调用必须走同源/带 CORS 的代理。
+
 ## 逆向 / 密钥
 
 - [换密钥后如何从新 APK 重新提取 DES key](./壁纸多多-DES密钥提取指南.md) —— 两把 so/key、Frida / Unicorn 静态模拟 / IDA 三条路线、验证与常见坑。
@@ -22,10 +26,15 @@
 
 - [图片防盗链结论](./壁纸多多-图片防盗链结论.md) —— 2026-12-05 实测 `uptt.bizhiduoduo.com` 样本未按 Referer 拦截。
 
+## Web 画廊
+
+- [`../web/README.md`](../web/README.md) —— 多多画廊：基于本目录接口能力的响应式壁纸站，含静态前端、零依赖 Node 服务器、`/wp` 与 `/img` 代理、运行与部署说明。
+
 ## 相关工具
 
 - [`../tools/key_extract.py`](../tools/key_extract.py) —— 从 so/APK 抠 DES key。
 - [`../tools/fix_dex_checksum.py`](../tools/fix_dex_checksum.py) —— 修复 DEX 文件头 checksum。
+- [`../tools/build_web_seed.py`](../tools/build_web_seed.py) —— 从 `data/` 快照生成站点的 `web/js/lib/seed.js`。
 - [`../tools/hotlink-test/index.html`](../tools/hotlink-test/index.html) —— 纯静态图片防盗链检测页（原始 URL，4 种 `referrerpolicy`）。
 - [`../tools/README.md`](../tools/README.md) —— 工具用法与依赖。
 

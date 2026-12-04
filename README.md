@@ -1,13 +1,14 @@
-# 壁纸多多 API 探测 / 桥接
+# 壁纸多多 API 探测 / 桥接 / 画廊
 
-围绕 `com.shoujiduoduo.wallpaper`（壁纸多多）的 `wplist.php` 接口做能力探测，并提供一个薄桥接：调用方用精简参数、无需加解密拿到服务端原始 JSON。
+围绕 `com.shoujiduoduo.wallpaper`（壁纸多多）的 `wplist.php` 接口做能力探测，提供一个薄桥接，并附带一个可实际浏览的响应式 Web 画廊。
 
 ## 目录
 
 ```text
 docs/                 接口文档、DES key 提取指南、分类标签清单、数据快照
-tools/                key_extract.py、fix_dex_checksum.py、check_repo.py、hotlink-test/
+tools/                key_extract.py、build_web_seed.py、check_repo.py、hotlink-test/
 bridge/               薄桥接服务（Node，零依赖）及测试
+web/                  多多画廊：响应式壁纸站 + 零依赖 Node 服务器
 artifacts/            不入库：APK、DEX dump、解包/反编译产物、jadx、抓包 JSON
 CLAUDE.md             给 Claude Code 的项目说明
 CONTRIBUTING.md       仓库维护纪律（目录/文档/数据/工具/完成定义）
@@ -39,6 +40,20 @@ curl "http://127.0.0.1:8787/wp?type=get_class_list&labelid=1235&res=pic&pg=0"
 ```
 
 桥接只剔除 `native_des` / `dddata`；JSON 响应用内置 `JSON.parse` / `JSON.stringify` 把 `\uXXXX` 解码为中文并格式化（默认 2 空格缩进；`JSON_INDENT` 可调，`DECODE_JSON=0` 可关闭）。详见 [`bridge/README.md`](./bridge/README.md)。
+
+### 启动 Web 画廊
+
+```bash
+node web/server.js
+# 打开 http://127.0.0.1:8080
+
+# 手机同一 Wi-Fi 访问
+HOST=0.0.0.0 node web/server.js
+```
+
+响应式壁纸站：分类 / 标签 / 专题 / 搜索 / 收藏，瀑布流、全屏查看器（滑动切换、双击缩放、下滑关闭）、下载与分享。默认直接加载 CDN 图片；HTTPS 部署时设置 `IMAGE_PROXY=1` 走同源 `/img` 代理。详见 [`web/README.md`](./web/README.md)。
+
+> `bz.ruanzhu.store` 的服务器部署已规划，尚未执行；先本地验收。
 
 ### 图片防盗链检测
 
@@ -73,7 +88,7 @@ python3 tools/key_extract.py --so libbizhi_url_encode.so -d "<dddata 或响应�
 
 ```bash
 python tools/check_repo.py
-node --test bridge/
+node --test "bridge/*.test.js" "web/*.test.js"
 ```
 
-检查 Markdown 链接、文档索引、数据 JSON 顶层字段、大文件、`.gitignore` 和脚本语法。
+检查 Markdown 链接、文档索引、数据 JSON 顶层字段、大文件、`.gitignore`、Python / Node 语法（含 `web/`）。

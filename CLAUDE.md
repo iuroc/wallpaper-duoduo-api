@@ -8,6 +8,7 @@
 
 1. **已完成**：探明 `https://serv.wallpapercdn.com/wallpaper/wplist.php` 的分类、标签、壁纸列表、专题、首页/搜索等能力。文档在 `docs/`，数据快照在 `docs/data/`。
 2. **桥接 v0.1**：`bridge/` 提供一层最小透传。调用方用精简参数、无需加解密拿到服务端原始 JSON；只剔除 `native_des` / `dddata`，其余参数和响应原样转发。
+3. **Web 画廊**：`web/` 是基于这些接口的响应式壁纸站（静态前端 + 零依赖 Node 服务器）。手机/桌面自适应，分类/标签/专题/搜索/收藏、瀑布流、全屏手势查看器。默认直接读 CDN，HTTPS 部署用 `IMAGE_PROXY=1` 走同源 `/img`。
 
 接口文档的 `type` / 参数来自 **6.8.9.0** 的运行时 DEX dump；**7.4.3.0** APK 已单独验证原生库、两把 DES key、dddata 格式和工具脚本，见 `docs/壁纸多多-APK验证记录.md`。7.4.3.0 是加固包（`classes.dex` 只有 StubApp），业务 DEX 不可直接反编译。
 
@@ -29,6 +30,15 @@ tools/
 bridge/                       最小透传桥接（Node，零依赖）
   server.js                   GET /wp 转发；只丢弃 native_des/dddata
   server.test.js              node:test，mock upstream
+web/                          响应式壁纸站（静态前端 + 零依赖 Node 服务器）
+  index.html                  SPA 外壳 + CSP + 运行时配置占位
+  css/app.css                 全部样式（纸感/墨色/朱红；桌面侧栏 / 移动底栏）
+  js/app.js                   外壳导航、状态、快捷键
+  js/router.js                hash 路由
+  js/views/                   home / categories / category / topics / topic / search / saved
+  js/lib/                     api / feed / feed-grid / masonry / viewer / ui / catalog / seed
+  server.js                   静态托管 + GET /wp + GET /img
+  README.md                   运行、架构、部署（待确认）说明
 artifacts/                    不入库（.gitignore）：DEX dump、解包/反编译产物、jadx、抓包 JSON
   apk/                        7.4.3.0 APK、抽出的 .so、classes.dex、manifest
   pylibs/                     本机 Python 依赖（用 get-pip.py --target 装的）
@@ -70,7 +80,8 @@ artifacts/                    不入库（.gitignore）：DEX dump、解包/反�
 
 ```bash
 node bridge/server.js              # http://127.0.0.1:8787
-node --test bridge/                # 本地 mock upstream，不依赖外网
+node --test bridge/server.test.js  # 本地 mock upstream，不依赖外网
+node --test "web/*.test.js"        # Web 服务器的静态/代理/白名单测试
 ```
 
 - `GET /wp?type=...&...` 透传到 `wplist.php`；只丢弃 `native_des` / `dddata`。
@@ -79,6 +90,21 @@ node --test bridge/                # 本地 mock upstream，不依赖外网
 - 不缓存、不鉴权、不做语义路由。
 - 默认只监听 `127.0.0.1`；不要直接暴露公网。
 - 环境变量：`HOST`、`PORT`、`UPSTREAM`。
+
+## Web 画廊
+
+```bash
+node web/server.js                 # http://127.0.0.1:8080
+HOST=0.0.0.0 node web/server.js    # 局域网手机访问
+IMAGE_PROXY=1 node web/server.js   # HTTPS 部署用：图片走同源 /img
+```
+
+- 前端零构建、零 npm 依赖；`web/js/lib/seed.js` 由 `python tools/build_web_seed.py` 从 `docs/data/` 生成。
+- 服务器只放行站点用到的 7 个 `type`；`/img` 只代理 `*.bizhiduoduo.com` 的图片/视频扩展名。
+- 图片 CDN 只有 HTTP；HTTPS 站点必须 `IMAGE_PROXY=1`，否则混合内容会被浏览器拦截。
+- 不依赖 Google Fonts（部分网络会阻塞首屏），设计用系统衬线 + 中文系统黑体。
+- 部署目标 `bz.ruanzhu.store` 已规划但**尚未执行**；用户要求先本地验收。部署时改 `server-ops-handbook` 并同步 Caddy 配置。
+- 详见 `web/README.md`。
 
 ## 图片防盗链
 
@@ -135,7 +161,7 @@ artifacts/probe/tools/jadx/bin/jadx -d artifacts/probe/jadx_out artifacts/probe/
 
 ## 工作约定（摘要）
 
-完整版见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。交付前必须跑 `python tools/check_repo.py`。
+完整版见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。交付前必须跑 `python tools/check_repo.py`（现在也会检查 `web/` 的 Node 语法）。
 
 - **只做只读探测**。不要调用 `delete*`、`buy*`、`pay*`、`log*`、`add*`、`remove*`、`set*`、`update*` 等可能有副作用的 `type`。
 - 大文件、解包产物、jadx 都放 `artifacts/`（已 gitignore），不要放 `docs/` 或根目录。

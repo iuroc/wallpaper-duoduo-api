@@ -10,6 +10,7 @@
 | `docs/data/` | 小体积 JSON 快照（单文件 < 1 MB） | 抓包原始大文件、二进制 |
 | `tools/` | 可复用脚本、依赖清单、工具说明 | 一次性临时脚本、抓包数据 |
 | `bridge/` | 薄桥接服务（Node，零依赖）及其测试 | 业务数据、抓包、部署凭据 |
+| `web/` | 响应式壁纸站（静态前端 + 零依赖 Node 服务器）及其说明 | 构建产物、截图、抓包、部署凭据 |
 | `artifacts/` | APK、DEX dump、解包/反编译产物、jadx、pylibs、抓包 JSON | 任何需要长期入库的源码/文档 |
 | 根目录 | `README.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.gitignore` | 其余文件一律归位 |
 
@@ -65,7 +66,8 @@
 - [ ] 文档、`docs/README.md`、验证记录已同步。
 - [ ] `python tools/check_repo.py` 通过。
 - [ ] 相关脚本 `py_compile` / `node --check` 通过，并用真实样本跑过。
-- [ ] 改到桥接时，`node --test bridge/` 通过。
+- [ ] 改到桥接时，`node --test bridge/server.test.js` 通过；改到 `web/` 时，`node --test "web/*.test.js"` 通过。
+- [ ] 改到 `web/` 时，`node web/server.js` 能启动，桌面与 390px 手机宽度都能正常浏览；`check_repo.py` 会检查 `web/` 的 Node 语法。
 - [ ] 没有新增根目录杂物；没有 >5 MB 文件跑到 `artifacts/` 之外。
 - [ ] 没有密钥、token、Cookie、个人信息进入文档或提交。
 - [ ] 没有调用有副作用的接口。
@@ -91,7 +93,7 @@
 
 ```bash
 python tools/check_repo.py
-node --test bridge/
+node --test "bridge/*.test.js" "web/*.test.js"
 ```
 
 检查项：目录/索引、Markdown 链接、数据 JSON 顶层字段、大文件、`.gitignore`、Python/Node 脚本语法。

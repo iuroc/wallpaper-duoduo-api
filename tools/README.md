@@ -20,6 +20,17 @@ git config core.hooksPath tools/git-hooks
 
 跳过：`SKIP_REPO_CHECK=1 git commit ...`。
 
+## build_web_seed.py
+
+从 `docs/data/categories.json`、`docs/data/topics.json` 生成站点的首屏种子：
+
+```bash
+python tools/build_web_seed.py
+# -> web/js/lib/seed.js
+```
+
+只裁剪字段，不改内容；快照更新后跑一次。站点说明见 [`../web/README.md`](../web/README.md)。
+
 ## hotlink-test/index.html
 
 纯静态图片防盗链检测页：直接用原始图片 URL 加载 4 种 `referrerpolicy` 场景，不走桥接/代理。
