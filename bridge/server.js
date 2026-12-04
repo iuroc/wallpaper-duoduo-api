@@ -5,8 +5,8 @@
  *   - 只转发 GET；上游固定，避免 SSRF。
  *   - 只剔除 native_des / dddata 两个加密开关，保证响应是明文 JSON；
  *     其余 query 参数原样转发。
- *   - JSON 响应默认把 \uXXXX 解码为 UTF-8（DECODE_JSON=0 可关闭）；
- *     status / content-type / dd_encrypt 原样返回。
+ *   - JSON 响应默认把 \uXXXX 解码为 UTF-8，并按 JSON_INDENT（默认 2）格式化；
+ *     DECODE_JSON=0 可关闭；status / content-type / dd_encrypt 原样返回。
  *   - 默认只监听 127.0.0.1，适合本机/内网开发工具；不要直接暴露公网。
  *
  * 运行：
@@ -54,24 +54,27 @@ function buildUpstreamUrl(upstream, incomingUrl) {
 }
 
 /**
- * 用 JS 内置 JSON.parse + JSON.stringify 把 \uXXXX 解码为 UTF-8 字符。
+ * 用 JS 内置 JSON.parse + JSON.stringify 把 \uXXXX 解码为 UTF-8 字符，并格式化缩进。
  * - 只处理以 { 或 [ 开头的 body；
- * - 解析失败（非 JSON）原样返回。
- * 注意：parse/stringify 会压缩空白，并把 1241.0 归一化为 1241。
+ * - 解析失败（非 JSON）原样返回；
+ * - indent > 0 时输出多行 JSON，并在末尾加换行。
+ * 注意：parse/stringify 会把 1241.0 归一化为 1241。
  * 需要字节级原样时设置 DECODE_JSON=0。
  */
-export function decodeJsonUnicode(body) {
+export function decodeJsonUnicode(body, indent = 2) {
   const text = body.toString("utf8");
   const head = text.trimStart()[0];
   if (head !== "{" && head !== "[") return body;
+  const spaces = Number.isInteger(indent) ? Math.max(0, Math.min(indent, 8)) : 2;
   try {
-    return Buffer.from(JSON.stringify(JSON.parse(text)), "utf8");
+    const pretty = JSON.stringify(JSON.parse(text), null, spaces);
+    return Buffer.from(spaces > 0 ? pretty + "\n" : pretty, "utf8");
   } catch {
     return body;
   }
 }
 
-function proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin, decodeJson }) {
+function proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin, decodeJson, jsonIndent }) {
   const target = buildUpstreamUrl(upstream, req.url);
   const client = target.protocol === "https:" ? https : http;
 
@@ -106,7 +109,7 @@ function proxyToUpstream(req, res, { upstream, timeoutMs, corsOrigin, decodeJson
           let body = Buffer.concat(chunks);
           let decoded = false;
           if (decodeJson) {
-            const decodedBody = decodeJsonUnicode(body);
+            const decodedBody = decodeJsonUnicode(body, jsonIndent);
             if (decodedBody !== body) {
               body = decodedBody;
               decoded = true;
@@ -158,6 +161,9 @@ export function createServer(options = {}) {
   const timeoutMs = options.timeoutMs ?? 25_000;
   const corsOrigin = options.corsOrigin ?? "*";
   const decodeJson = options.decodeJson ?? process.env.DECODE_JSON !== "0";
+  const jsonIndent =
+    options.jsonIndent ??
+    (process.env.JSON_INDENT !== undefined ? Number(process.env.JSON_INDENT) : 2);
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://bridge.local");
@@ -195,6 +201,7 @@ export function createServer(options = {}) {
         timeoutMs,
         corsOrigin,
         decodeJson,
+        jsonIndent,
       });
     }
 
@@ -251,6 +258,7 @@ function start() {
     console.log(`wallpaper-bridge listening on http://${host}:${port}`);
     console.log(`upstream: ${upstream}`);
     console.log(`json unicode decode: ${process.env.DECODE_JSON === "0" ? "off" : "on"}`);
+    console.log(`json indent: ${process.env.JSON_INDENT ?? 2}`);
     if (host === "0.0.0.0") {
       console.warn("warning: HOST=0.0.0.0 exposes the bridge on all interfaces");
     }

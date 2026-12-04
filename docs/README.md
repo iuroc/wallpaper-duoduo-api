@@ -26,7 +26,7 @@
 
 ## 桥接
 
-- [`../bridge/README.md`](../bridge/README.md) —— 最小透传桥接（Node，零依赖），剔除 `native_des` / `dddata`，JSON 响应会解码 `\uXXXX`。
+- [`../bridge/README.md`](../bridge/README.md) —— 最小透传桥接（Node，零依赖），剔除 `native_des` / `dddata`，JSON 响应会解码 `\uXXXX` 并格式化。
 
 > 数据抓取日期：2026-12-04。线上内容会变化，数量与 id 仅代表当次快照。
 >

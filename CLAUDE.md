@@ -74,7 +74,7 @@ node --test bridge/                # 本地 mock upstream，不依赖外网
 
 - `GET /wp?type=...&...` 透传到 `wplist.php`；只丢弃 `native_des` / `dddata`。
 - `GET /health`。
-- JSON 响应用内置 `JSON.parse` / `JSON.stringify` 解码 `\uXXXX`（`DECODE_JSON=0` 关闭）；其余 status / `content-type` / `dd_encrypt` 原样返回。
+- JSON 响应用内置 `JSON.parse` / `JSON.stringify` 解码 `\uXXXX` 并按 `JSON_INDENT`（默认 2）格式化；`DECODE_JSON=0` 关闭；其余 status / `content-type` / `dd_encrypt` 原样返回。
 - 不缓存、不鉴权、不做语义路由。
 - 默认只监听 `127.0.0.1`；不要直接暴露公网。
 - 环境变量：`HOST`、`PORT`、`UPSTREAM`。
@@ -133,7 +133,7 @@ artifacts/probe/tools/jadx/bin/jadx -d artifacts/probe/jadx_out artifacts/probe/
 - **只做只读探测**。不要调用 `delete*`、`buy*`、`pay*`、`log*`、`add*`、`remove*`、`set*`、`update*` 等可能有副作用的 `type`。
 - 大文件、解包产物、jadx 都放 `artifacts/`（已 gitignore），不要放 `docs/` 或根目录。
 - 新发现先更新 `docs/`；数据快照标注抓取日期。
-- 桥接实现保持无状态透传：只保留 `type` + 业务参数，丢掉客户端公共参数和 `native_des`；JSON 响应默认解码 `\uXXXX`（`DECODE_JSON=0` 可关）；默认 `admin=0`。
+- 桥接实现保持无状态透传：只保留 `type` + 业务参数，丢掉客户端公共参数和 `native_des`；JSON 响应默认解码 `\uXXXX` 并格式化（`DECODE_JSON=0` 可关）；默认 `admin=0`。
 - 线上数据会变化，文档里的数量/id 是 2026-12-04 的快照。
 
 ## 已知残留

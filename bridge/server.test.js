@@ -109,9 +109,25 @@ test("decodes JSON \\uXXXX to UTF-8 by default", async () => {
       assert.equal(res.status, 200);
       assert.match(res.body, /热门/);
       assert.doesNotMatch(res.body, /\\u70ed/);
+      assert.match(res.body, /\n  "err": 0/);
+      assert.ok(res.body.endsWith("\n"));
       assert.equal(JSON.parse(res.body).data[0].name, "热门");
       assert.equal(Number(res.headers["content-length"]), Buffer.byteLength(res.body));
     },
+  );
+});
+
+test("jsonIndent controls indentation", async () => {
+  await withBridge(
+    (req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end('{"err":0,"data":[{"name":"\\u70ed\\u95e8"}]}');
+    },
+    async ({ bridgeUrl }) => {
+      const res = await request(`${bridgeUrl}/wp?type=getcatev2`);
+      assert.match(res.body, /\n    "err": 0/);
+    },
+    { jsonIndent: 4 },
   );
 });
 
