@@ -5,7 +5,7 @@
 ## 接口文档
 
 - [「分类壁纸列表」接口文档](./壁纸多多「分类壁纸列表」接口文档.md) —— `get_class_list` 的原始文档 + 分页修正。
-- [「分类与专题」接口文档](./壁纸多多「分类与专题」接口文档.md) —— 分类树 `getcatev2`、标签 `get_class_label`、专题 `all_topic_lists` / `get_topic_list`，以及首页/搜索等相邻能力。
+- [「分类与专题」接口文档](./壁纸多多「分类与专题」接口文档.md) —— 分类树 `getcatev2`、标签 `get_class_label`、专题 `all_topic_lists` / `get_topic_list`，视频/图片详情 `res_detail`、激励广告原片 `original_order` / `get_original_url`，以及首页/搜索等相邻能力。
 - [分类标签清单](./壁纸多多-分类标签清单.md) —— 按分类展开的全量标签（公开 + 隐藏空标签）。
 
 ## 跨域（CORS）
