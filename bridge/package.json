@@ -1,0 +1,14 @@
+{
+  "name": "wallpaper-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "壁纸多多 wplist.php 的最小透传桥接",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -7,11 +7,11 @@
 围绕 Android 应用 **壁纸多多**（`com.shoujiduoduo.wallpaper`）的线上接口做两件事：
 
 1. **已完成**：探明 `https://serv.wallpapercdn.com/wallpaper/wplist.php` 的分类、标签、壁纸列表、专题、首页/搜索等能力。文档在 `docs/`，数据快照在 `docs/data/`。
-2. **下一阶段**：做一层薄桥接。调用方用精简参数、无需加解密拿到服务端原始 JSON；桥接层不做参数或响应加工。
+2. **桥接 v0.1**：`bridge/` 提供一层最小透传。调用方用精简参数、无需加解密拿到服务端原始 JSON；只剔除 `native_des` / `dddata`，其余参数和响应原样转发。
 
 接口文档的 `type` / 参数来自 **6.8.9.0** 的运行时 DEX dump；**7.4.3.0** APK 已单独验证原生库、两把 DES key、dddata 格式和工具脚本，见 `docs/壁纸多多-APK验证记录.md`。7.4.3.0 是加固包（`classes.dex` 只有 StubApp），业务 DEX 不可直接反编译。
 
-用户会渐进补充更多接口路径和参数。新发现先写进 `docs/`，再考虑桥接实现。
+用户会渐进补充更多接口路径和参数。新发现先写进 `docs/`；桥接保持 v0.1 的透传语义，新增能力优先加文档和测试。
 
 ## 目录结构
 
@@ -22,8 +22,12 @@ docs/                         接口文档、DES key 指南、分类标签清单
 tools/
   key_extract.py              从 .so / APK 自动抠 NativeDES 的 DES key
   fix_dex_checksum.py         修复 dump 出来的 DEX 文件头 checksum
-  check_repo.py               仓库纪律自检（链接、索引、大文件、数据字段、脚本语法）
+  check_repo.py               仓库纪律自检（链接、索引、大文件、数据字段、Python/Node 语法）
+  git-hooks/pre-commit        提交前自动跑 check_repo.py
   requirements.txt            key_extract.py 依赖
+bridge/                       最小透传桥接（Node，零依赖）
+  server.js                   GET /wp 转发；只丢弃 native_des/dddata
+  server.test.js              node:test，mock upstream
 artifacts/                    不入库（.gitignore）：DEX dump、解包/反编译产物、jadx、抓包 JSON
   apk/                        7.4.3.0 APK、抽出的 .so、classes.dex、manifest
   pylibs/                     本机 Python 依赖（用 get-pip.py --target 装的）
@@ -60,6 +64,19 @@ artifacts/                    不入库（.gitignore）：DEX dump、解包/反�
 - `get_topic_list` 的 `src` 传非空值会返回空列表；不传。
 - `get_topic_list` 也同样：`pg=0` 独立首屏 + `pg>=1` 分页，全量从 0 开始。
 - `getcate`（旧版）当前 HTTP 500，用 `getcatev2`。
+
+## 桥接
+
+```bash
+node bridge/server.js              # http://127.0.0.1:8787
+node --test bridge/                # 本地 mock upstream，不依赖外网
+```
+
+- `GET /wp?type=...&...` 透传到 `wplist.php`；只丢弃 `native_des` / `dddata`。
+- `GET /health`。
+- 响应 status / body / `content-type` / `dd_encrypt` 原样返回；不缓存、不鉴权、不做语义路由。
+- 默认只监听 `127.0.0.1`；不要直接暴露公网。
+- 环境变量：`HOST`、`PORT`、`UPSTREAM`。
 
 ## DES key
 
@@ -101,7 +118,7 @@ artifacts/probe/tools/jadx/bin/jadx -d artifacts/probe/jadx_out artifacts/probe/
 
 ## 环境 / 命令注意
 
-- Windows 10 + Git Bash；JDK 25；adb 在 `E:\Program Files\platform-tools`。
+- Windows 10 + Git Bash；Node 26（桥接/测试）；JDK 25；adb 在 `E:\Program Files\platform-tools`。
 - 本机 Python 3.13 是**精简版：没有 pip、没有 venv，且 `python313._pth` 处于 isolated/no-site**。依赖已用 `get-pip.py --target` 装到 `artifacts/pylibs`，运行 `key_extract.py` 时要先把 `artifacts/pylibs` 和 `tools` 插入 `sys.path`（完整命令见 `docs/壁纸多多-APK验证记录.md` 第 7 节）。
 - **Python 与 Git Bash 的 `/tmp` 不互通**：给 Python 的临时文件要写在工作区内（例如 `artifacts/tmp.json`），不要用 `/tmp/...`。
 - 线上接口对无参数/错误参数基本都返回 200，业务结果看 `err`；少数（`getcate`）会 500。

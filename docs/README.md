@@ -24,6 +24,10 @@
 - [`../tools/fix_dex_checksum.py`](../tools/fix_dex_checksum.py) —— 修复 DEX 文件头 checksum。
 - [`../tools/README.md`](../tools/README.md) —— 工具用法与依赖。
 
+## 桥接
+
+- [`../bridge/README.md`](../bridge/README.md) —— 最小透传桥接（Node，零依赖），只剔除 `native_des` / `dddata`。
+
 > 数据抓取日期：2026-12-04。线上内容会变化，数量与 id 仅代表当次快照。
 >
 > 仓库维护纪律见 [`../CONTRIBUTING.md`](../CONTRIBUTING.md)；改完运行 `python tools/check_repo.py`。

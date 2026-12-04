@@ -9,6 +9,7 @@
 | `docs/` | 人读文档、接口说明、验证记录、分类标签清单 | APK、DEX、日志、jadx 产物 |
 | `docs/data/` | 小体积 JSON 快照（单文件 < 1 MB） | 抓包原始大文件、二进制 |
 | `tools/` | 可复用脚本、依赖清单、工具说明 | 一次性临时脚本、抓包数据 |
+| `bridge/` | 薄桥接服务（Node，零依赖）及其测试 | 业务数据、抓包、部署凭据 |
 | `artifacts/` | APK、DEX dump、解包/反编译产物、jadx、pylibs、抓包 JSON | 任何需要长期入库的源码/文档 |
 | 根目录 | `README.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.gitignore` | 其余文件一律归位 |
 
@@ -63,7 +64,8 @@
 - [ ] `docs/data/` 快照与线上数量对得上，或已注明差异原因。
 - [ ] 文档、`docs/README.md`、验证记录已同步。
 - [ ] `python tools/check_repo.py` 通过。
-- [ ] 相关脚本 `py_compile` 通过，并用真实样本跑过。
+- [ ] 相关脚本 `py_compile` / `node --check` 通过，并用真实样本跑过。
+- [ ] 改到桥接时，`node --test bridge/` 通过。
 - [ ] 没有新增根目录杂物；没有 >5 MB 文件跑到 `artifacts/` 之外。
 - [ ] 没有密钥、token、Cookie、个人信息进入文档或提交。
 - [ ] 没有调用有副作用的接口。
@@ -89,9 +91,10 @@
 
 ```bash
 python tools/check_repo.py
+node --test bridge/
 ```
 
-检查项：目录/索引、Markdown 链接、数据 JSON 顶层字段、大文件、`.gitignore`、脚本语法。
+检查项：目录/索引、Markdown 链接、数据 JSON 顶层字段、大文件、`.gitignore`、Python/Node 脚本语法。
 
 本仓库使用版本化的 pre-commit hook：
 

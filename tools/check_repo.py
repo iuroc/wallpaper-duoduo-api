@@ -22,6 +22,8 @@ check_repo.py —— 仓库维护纪律的自动检查
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,6 +37,9 @@ REQUIRED = [
     "docs/README.md",
     "tools/README.md",
     "tools/requirements.txt",
+    "bridge/README.md",
+    "bridge/package.json",
+    "bridge/server.js",
 ]
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 MAX_TRACKED_BYTES = 5 * 1024 * 1024
@@ -169,6 +174,31 @@ def check_tool_syntax():
     ok("tools syntax checked")
 
 
+def check_bridge():
+    bridge = ROOT / "bridge"
+    if not bridge.exists():
+        return
+    pkg = bridge / "package.json"
+    if pkg.exists():
+        try:
+            json.loads(read_text(pkg))
+        except Exception as e:
+            fail(f"invalid bridge/package.json: {e}")
+    node = shutil.which("node")
+    for path in sorted(bridge.rglob("*.js")):
+        if not node:
+            fail(f"node not found; cannot syntax-check {path.relative_to(ROOT)}")
+            continue
+        proc = subprocess.run(
+            [node, "--check", str(path)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            fail(f"node syntax error: {path.relative_to(ROOT)}: {proc.stderr.strip()}")
+    ok("bridge checked")
+
+
 def main():
     for fn in (
         check_required,
@@ -179,6 +209,7 @@ def main():
         check_large_files,
         check_tmp_files,
         check_tool_syntax,
+        check_bridge,
     ):
         try:
             fn()

@@ -1,12 +1,13 @@
 # 壁纸多多 API 探测 / 桥接
 
-围绕 `com.shoujiduoduo.wallpaper`（壁纸多多）的 `wplist.php` 接口做能力探测，下一阶段做一层薄桥接：调用方用精简参数、无需加解密拿到服务端原始 JSON。
+围绕 `com.shoujiduoduo.wallpaper`（壁纸多多）的 `wplist.php` 接口做能力探测，并提供一个薄桥接：调用方用精简参数、无需加解密拿到服务端原始 JSON。
 
 ## 目录
 
 ```text
 docs/                 接口文档、DES key 提取指南、分类标签清单、数据快照
 tools/                key_extract.py、fix_dex_checksum.py、check_repo.py
+bridge/               薄桥接服务（Node，零依赖）及测试
 artifacts/            不入库：APK、DEX dump、解包/反编译产物、jadx、抓包 JSON
 CLAUDE.md             给 Claude Code 的项目说明
 CONTRIBUTING.md       仓库维护纪律（目录/文档/数据/工具/完成定义）
@@ -26,6 +27,18 @@ curl "https://serv.wallpapercdn.com/wallpaper/wplist.php?type=get_class_label&cl
 # 某标签的壁纸：pg=0 是独立首屏，pg=1..N 是其余分页
 curl "https://serv.wallpapercdn.com/wallpaper/wplist.php?type=get_class_list&labelid=1235&res=pic&pg=0"
 ```
+
+### 启动桥接
+
+```bash
+node bridge/server.js
+# 默认 http://127.0.0.1:8787
+
+curl "http://127.0.0.1:8787/wp?type=getcatev2"
+curl "http://127.0.0.1:8787/wp?type=get_class_list&labelid=1235&res=pic&pg=0"
+```
+
+桥接只剔除 `native_des` / `dddata`，其余参数和响应原样转发。详见 [`bridge/README.md`](./bridge/README.md)。
 
 ### 从 APK 重新提取 DES key
 
@@ -51,6 +64,7 @@ python3 tools/key_extract.py --so libbizhi_url_encode.so -d "<dddata 或响应�
 
 ```bash
 python tools/check_repo.py
+node --test bridge/
 ```
 
-检查 Markdown 链接、文档索引、数据 JSON 顶层字段、大文件、`.gitignore` 和工具语法。
+检查 Markdown 链接、文档索引、数据 JSON 顶层字段、大文件、`.gitignore` 和脚本语法。
