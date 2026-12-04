@@ -20,6 +20,23 @@ git config core.hooksPath tools/git-hooks
 
 跳过：`SKIP_REPO_CHECK=1 git commit ...`。
 
+## frida_http_logger.js
+
+Android Frida hook：打印壁纸多多 App 的 HTTP(S) 请求与响应，辅助定位视频无水印等链路。覆盖 OkHttp3（`Request$Builder.build`、`RealInterceptorChain.proceed`）、`java.net.URL` / `HttpURLConnection`；同时尝试打印 `NativeDES` 的 String 加解密明文。
+
+```bash
+# 启动 App 并注入
+frida -U -f com.shoujiduoduo.wallpaper -l tools/frida_http_logger.js --no-pause
+
+# 或 attach 已运行的 App
+frida -U com.shoujiduoduo.wallpaper -l tools/frida_http_logger.js
+```
+
+- 过滤输出：`[HTTP]` / `[DES]`。
+- 请求头、body 和响应体可能包含 token、Cookie、设备标识；分享前先脱敏。
+- 加固/混淆包若找不到 `okhttp3` 类，会退化到 `java.net.URL` / `HttpURLConnection`；若完全没有日志，考虑用 `frida-trace` 或 mitmproxy 辅助。
+- 只在设备上运行；本仓库环境只做了 `node --check` 语法检查。
+
 ## build_web_seed.py
 
 从 `docs/data/categories.json`、`docs/data/topics.json` 生成站点的首屏种子：
