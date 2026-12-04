@@ -33,6 +33,7 @@ frida -U com.shoujiduoduo.wallpaper -l tools/frida_http_logger.js
 ```
 
 - 过滤输出：`[HTTP]` / `[DES]`。
+- **安全模式（默认）**：不 hook `HttpURLConnection` 的 `getInputStream` / `getOutputStream` 等流方法。2026-12-05 实测这些 hook 会让 GDTMobSDK 启动阶段把 App 带走；需要响应码/响应体时再把 `HOOK_HUC_STREAMS` 改成 `true`。
 - 请求头、body 和响应体可能包含 token、Cookie、设备标识；分享前先脱敏。
 - 加固/混淆包若找不到 `okhttp3` 类，会退化到 `java.net.URL` / `HttpURLConnection`；若完全没有日志，考虑用 `frida-trace` 或 mitmproxy 辅助。
 - 只在设备上运行；本仓库环境只做了 `node --check` 语法检查。

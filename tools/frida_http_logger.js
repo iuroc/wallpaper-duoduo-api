@@ -30,6 +30,13 @@ var LOG_REQUEST_BODY = true;
 var LOG_RESPONSE_BODY = true;
 var LOG_NATIVE_DES = true;
 
+// 默认只 hook URL / 请求属性，不碰 ad SDK 的 InputStream / OutputStream。
+// 2026-12-05 实测：hook getInputStream/getOutputStream 会让 GDTMobSDK 启动阶段把 App 带走。
+// 需要响应码/响应体时再改成 true，但可能再次触发广告 SDK 崩溃。
+var HOOK_HUC_STREAMS = false;
+var HOOK_HUC_HEADERS = true;
+var HUC_NOISE = /gdtmob|gdt|qq\.com|tencent|umeng|bugly|sensors/i;
+
 var installed = {};
 var retries = 0;
 var inLog = false;
@@ -68,6 +75,18 @@ function truncate(text, max) {
 function isMediaUrl(url) {
   // 图片/脚本/样式请求跳过，保留视频和接口请求
   return /\.(png|jpe?g|webp|gif|ico|svg|js|css)(\?|@|$)/i.test(String(url || ''));
+}
+
+function urlText(urlObj) {
+  if (!urlObj) return '';
+  return safe(
+    function () { return String(urlObj.toExternalForm()); },
+    safe(function () { return String(urlObj); }, '')
+  );
+}
+
+function isNoiseUrl(url) {
+  return !url || HUC_NOISE.test(String(url));
 }
 
 function invoke(overload, self, args) {
@@ -263,7 +282,12 @@ function hookHttpUrlConnection() {
         ) {
           overload.implementation = function (value) {
             var result = overload.call(this, value);
-            if (!isMediaUrl(value)) log(TAG, '[url] ' + value);
+            try {
+              var text = String(value);
+              if (!isNoiseUrl(text) && !isMediaUrl(text)) log(TAG, '[url] ' + text);
+            } catch (e) {
+              // ignore log error
+            }
             return result;
           };
         }
@@ -276,9 +300,14 @@ function hookHttpUrlConnection() {
       var opened = 0;
       URL.openConnection.overloads.forEach(function (overload) {
         overload.implementation = function () {
-          var url = safe(function () { return String(this.toString()); }, '');
-          if (!isMediaUrl(url)) log(TAG, '[openConnection] ' + url);
-          return invoke(overload, this, Array.prototype.slice.call(arguments));
+          var args = Array.prototype.slice.call(arguments);
+          try {
+            var url = urlText(this);
+            if (!isNoiseUrl(url) && !isMediaUrl(url)) log(TAG, '[openConnection] ' + url);
+          } catch (e) {
+            // ignore log error
+          }
+          return invoke(overload, this, args);
         };
         opened += 1;
       });
@@ -293,18 +322,13 @@ function hookHttpUrlConnection() {
     'com.android.okhttp.internal.huc.HttpURLConnectionImpl',
     'com.android.okhttp.internal.huc.HttpsURLConnectionImpl',
     'libcore.net.http.HttpURLConnectionImpl',
-    'libcore.net.http.HttpsURLConnectionImpl',
-    'java.net.HttpURLConnection'
+    'libcore.net.http.HttpsURLConnectionImpl'
   ];
-  var methods = [
-    'connect',
-    'getInputStream',
-    'getOutputStream',
-    'getResponseCode',
-    'getHeaderFields',
-    'setRequestProperty',
-    'addRequestProperty'
-  ];
+  var methods = [];
+  if (HOOK_HUC_HEADERS) methods.push('setRequestProperty', 'addRequestProperty');
+  if (HOOK_HUC_STREAMS) {
+    methods.push('connect', 'getInputStream', 'getOutputStream', 'getResponseCode', 'getHeaderFields');
+  }
 
   classes.forEach(function (className) {
     var key = 'huc:' + className;
@@ -316,27 +340,40 @@ function hookHttpUrlConnection() {
         Connection[methodName].overloads.forEach(function (overload) {
           overload.implementation = function () {
             var args = Array.prototype.slice.call(arguments);
-            var url = safe(function () { return String(this.getURL()); }, '');
-            if (isMediaUrl(url)) {
-              return invoke(overload, this, args);
-            }
-            if (methodName === 'setRequestProperty' || methodName === 'addRequestProperty') {
-              log(TAG, '[huc] ' + methodName + ' ' + url + ' ' + args[0] + ': ' + args[1]);
-            } else {
-              log(TAG, '[huc] ' + methodName + ' ' + url);
+            try {
+              var url = urlText(safe(function () { return this.getURL(); }, null));
+              var isHeader = methodName === 'setRequestProperty' || methodName === 'addRequestProperty';
+              var isGdt = isHeader && /GDTMobSDK/i.test(String(args[1]));
+              if (!isHeader && (isNoiseUrl(url) || isMediaUrl(url))) {
+                return invoke(overload, this, args);
+              }
+              if (isGdt || isNoiseUrl(url) || isMediaUrl(url)) {
+                return invoke(overload, this, args);
+              }
+              if (isHeader) {
+                log(TAG, '[huc] ' + methodName + ' ' + url + ' ' + args[0] + ': ' + args[1]);
+              } else {
+                log(TAG, '[huc] ' + methodName + ' ' + url);
+              }
+            } catch (e) {
+              log(TAG, '[huc] log error: ' + e);
             }
             var result = invoke(overload, this, args);
-            if (methodName === 'getResponseCode') {
-              log(TAG, '[huc] response ' + url + ' -> ' + result);
-            } else if (methodName === 'getHeaderFields') {
-              log(TAG, '[huc] response headers ' + url + ' -> ' + safe(function () { return String(result); }, ''));
+            try {
+              if (methodName === 'getResponseCode') {
+                log(TAG, '[huc] response ' + url + ' -> ' + result);
+              } else if (methodName === 'getHeaderFields') {
+                log(TAG, '[huc] response headers ' + url + ' -> ' + safe(function () { return String(result); }, ''));
+              }
+            } catch (e) {
+              // ignore log error
             }
             return result;
           };
         });
       });
       installed[key] = true;
-      log(TAG, 'hooked ' + className);
+      log(TAG, 'hooked ' + className + ' [' + methods.join(',') + ']');
     } catch (e) {
       // 类不存在或签名不同
     }
@@ -425,6 +462,7 @@ function tryInstall() {
 console.log('============================================================');
 console.log('[HTTP] 壁纸多多网络日志已加载');
 console.log('  过滤输出: [HTTP] / [DES]');
+console.log('  安全模式: 默认不 hook HUC 的 getInputStream/getOutputStream（避免广告 SDK 崩溃）');
 console.log('  建议先打开 App 再操作；播放一个带水印视频和一个无水印视频做对比');
 console.log('  请求头/body 可能含 token、Cookie、设备标识，分享前请脱敏');
 console.log('============================================================');
