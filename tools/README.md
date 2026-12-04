@@ -10,6 +10,16 @@ python check_repo.py
 
 检查根目录必需文件、`.gitignore`、Markdown 链接、`docs/README.md` 索引、`docs/data/*.json` 顶层字段、>5 MB 文件、`tmp_*` 临时文件和工具语法。只依赖标准库。
 
+## git-hooks/pre-commit
+
+版本化的本地钩子，提交前自动跑 `check_repo.py`：
+
+```bash
+git config core.hooksPath tools/git-hooks
+```
+
+跳过：`SKIP_REPO_CHECK=1 git commit ...`。
+
 ## key_extract.py
 
 从壁纸多多的 `.so` / APK 里自动抠 `NativeDES` 的 DES key。原理和三条提取路线见

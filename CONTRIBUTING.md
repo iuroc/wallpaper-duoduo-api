@@ -92,3 +92,15 @@ python tools/check_repo.py
 ```
 
 检查项：目录/索引、Markdown 链接、数据 JSON 顶层字段、大文件、`.gitignore`、脚本语法。
+
+本仓库使用版本化的 pre-commit hook：
+
+```bash
+git config core.hooksPath tools/git-hooks
+```
+
+之后每次 `git commit` 会自动跑 `check_repo.py`；紧急跳过用：
+
+```bash
+SKIP_REPO_CHECK=1 git commit ...
+```

@@ -1,0 +1,19 @@
+#!/bin/sh
+# 仓库自检：链接、文档索引、数据字段、大文件、临时文件、工具语法
+# 跳过：SKIP_REPO_CHECK=1 git commit ...
+set -e
+
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
+
+if [ "${SKIP_REPO_CHECK:-0}" = "1" ]; then
+    echo "[pre-commit] SKIP_REPO_CHECK=1, skipped"
+    exit 0
+fi
+
+if ! command -v python >/dev/null 2>&1; then
+    echo "[pre-commit] python not found; install Python or use SKIP_REPO_CHECK=1" >&2
+    exit 1
+fi
+
+python -I tools/check_repo.py
