@@ -1,0 +1,22 @@
+{
+  "name": "多多画廊",
+  "short_name": "多多画廊",
+  "description": "基于壁纸多多线上接口的响应式壁纸浏览站：分类、标签、专题、搜索。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2ecdd",
+  "theme_color": "#f2ecdd",
+  "categories": ["lifestyle", "photo"],
+  "icons": [
+    {
+      "src": "./assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

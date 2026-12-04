@@ -15,6 +15,7 @@ check_repo.py —— 仓库维护纪律的自动检查
     6. artifacts/、probe/ 之外是否有 >5 MB 文件
     7. 根目录/ docs/ / tools/ 是否有 tmp_* 临时文件
     8. tools/*.py 语法是否通过（compile，不生成 __pycache__）
+    9. bridge/ 与 web/ 的 Node 语法、web 必需文件与配置占位
 
 只依赖标准库，适配本机精简 Python（可用 python -I 运行）。
 """
@@ -199,6 +200,51 @@ def check_bridge():
     ok("bridge checked")
 
 
+def check_web():
+    web = ROOT / "web"
+    if not web.exists():
+        fail("missing web/ directory")
+        return
+    required = [
+        "index.html",
+        "css/app.css",
+        "server.js",
+        "package.json",
+        "README.md",
+        "js/app.js",
+        "js/lib/seed.js",
+    ]
+    for rel in required:
+        if (web / rel).exists():
+            ok(f"web required file: {rel}")
+        else:
+            fail(f"missing web file: web/{rel}")
+    pkg = web / "package.json"
+    if pkg.exists():
+        try:
+            data = json.loads(read_text(pkg))
+            if data.get("type") != "module":
+                fail("web/package.json should declare \"type\": \"module\"")
+        except Exception as e:
+            fail(f"invalid web/package.json: {e}")
+    index = web / "index.html"
+    if index.exists() and "<!--WD_CONFIG-->" not in read_text(index):
+        fail("web/index.html missing <!--WD_CONFIG--> placeholder")
+    node = shutil.which("node")
+    for path in sorted(web.rglob("*.js")):
+        if not node:
+            fail(f"node not found; cannot syntax-check {path.relative_to(ROOT)}")
+            continue
+        proc = subprocess.run(
+            [node, "--check", str(path)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            fail(f"node syntax error: {path.relative_to(ROOT)}: {proc.stderr.strip()}")
+    ok("web checked")
+
+
 def main():
     for fn in (
         check_required,
@@ -210,6 +256,7 @@ def main():
         check_tmp_files,
         check_tool_syntax,
         check_bridge,
+        check_web,
     ):
         try:
             fn()

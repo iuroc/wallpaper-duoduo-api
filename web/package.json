@@ -1,0 +1,11 @@
+{
+  "name": "duoduo-gallery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "壁纸多多接口的响应式 Web 画廊：静态站点 + 零依赖代理服务器",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
